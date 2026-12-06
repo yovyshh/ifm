@@ -1,0 +1,6 @@
+# Phase 0 development dependencies for ifm.
+# Exact resolved versions are captured in requirements.lock after installation.
+pytest>=8.0
+pytest-timeout>=2.3
+ruff>=0.13
+mypy>=1.18

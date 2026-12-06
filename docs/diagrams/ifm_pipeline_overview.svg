@@ -1,0 +1,245 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <style>
+      .sans { font-family: "Segoe UI", Arial, Helvetica, sans-serif; }
+      .mono { font-family: Consolas, "Cascadia Mono", monospace; }
+      .title { font-size: 30px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-size: 15px; font-weight: 500; fill: #475569; }
+      .layer-tag { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; }
+      .card-title { font-size: 17px; font-weight: 700; fill: #0F172A; }
+      .card-sub { font-size: 13px; font-weight: 600; fill: #334155; }
+      .body-txt { font-size: 13px; fill: #334155; }
+      .small-txt { font-size: 12px; fill: #475569; }
+      .badge-txt { font-size: 12px; font-weight: 700; }
+      .gate-txt { font-size: 12px; font-weight: 600; fill: #7F1D1D; }
+    </style>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E" />
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857" />
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4338CA" />
+    </marker>
+    <filter id="shadow" x="-2%" y="-2%" width="104%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect width="1920" height="1080" fill="#F8FAFC" />
+
+  <!-- Header -->
+  <text x="60" y="54" class="sans title">ifm — Intelligent File Manager Architecture Pipeline</text>
+  <text x="60" y="80" class="sans subtitle">Dependency-Aware, Non-Destructive Windows 11 Storage Organization · Read-Only Analysis -&gt; Safety Gate -&gt; Write-Ahead Execution</text>
+
+  <!-- Top-Right Summary Pills -->
+  <rect x="1395" y="34" width="160" height="34" rx="17" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <text x="1475" y="55" text-anchor="middle" class="sans badge-txt" fill="#1D4ED8">17 Rules (SF-01..17)</text>
+
+  <rect x="1570" y="34" width="135" height="34" rx="17" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.5" />
+  <text x="1637" y="55" text-anchor="middle" class="sans badge-txt" fill="#0F766E">Local-Only / WAL</text>
+
+  <rect x="1720" y="34" width="140" height="34" rx="17" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5" />
+  <text x="1790" y="55" text-anchor="middle" class="sans badge-txt" fill="#B91C1C">Dry-Run Default</text>
+
+  <!-- ==================== LAYER 1: CLIENTS ==================== -->
+  <rect x="60" y="108" width="1800" height="120" rx="14" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5" />
+  <text x="82" y="130" class="sans layer-tag" fill="#1D4ED8">LAYER 1 · PRESENTATION &amp; INTERFACE CLIENTS</text>
+
+  <!-- CLI Card -->
+  <rect x="82" y="142" width="850" height="72" rx="10" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.8" filter="url(#shadow)" />
+  <text x="104" y="168" class="sans card-title">Thin CLI (<tspan class="mono" fill="#1D4ED8">ifm</tspan>)</text>
+  <text x="104" y="191" class="sans body-txt">Headless CLI · <tspan class="mono">scan | detect | analyze | classify | plan | apply --execute | rollback --tx &lt;id&gt; | doctor</tspan></text>
+  <rect x="802" y="152" width="112" height="24" rx="6" fill="#DBEAFE" />
+  <text x="858" y="168" text-anchor="middle" class="sans badge-txt" fill="#1E40AF">--json / Exit Codes</text>
+
+  <!-- UI Card -->
+  <rect x="962" y="142" width="876" height="72" rx="10" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.8" filter="url(#shadow)" />
+  <text x="984" y="168" class="sans card-title">7-Section PySide6 UI (<tspan class="mono" fill="#1D4ED8">ifm-ui</tspan>)</text>
+  <text x="984" y="191" class="sans body-txt">Overview · File Inventory · Project Detection · Dependency Graph · Organization Plan · Execution History · Settings</text>
+  <rect x="1676" y="152" width="144" height="24" rx="6" fill="#DBEAFE" />
+  <text x="1748" y="168" text-anchor="middle" class="sans badge-txt" fill="#1E40AF">Review &amp; Approve Only</text>
+
+  <!-- One-Way Import Arrows -->
+  <line x1="507" y1="228" x2="507" y2="272" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow-slate)" />
+  <line x1="1400" y1="228" x2="1400" y2="272" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow-slate)" />
+  <rect x="740" y="236" width="440" height="26" rx="13" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1" />
+  <text x="960" y="253" text-anchor="middle" class="sans badge-txt" fill="#1E293B">One-Way Imports Only: cli / ui -&gt; core (core imports neither)</text>
+
+  <!-- ==================== LAYER 2: HEADLESS CORE ENGINE ==================== -->
+  <rect x="60" y="276" width="1800" height="504" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
+  <text x="82" y="300" class="sans layer-tag" fill="#334155">LAYER 2 · HEADLESS CORE ENGINE (<tspan class="mono">ifm.core</tspan>)</text>
+
+  <!-- Left Zone: Read-Only Analysis -->
+  <rect x="82" y="314" width="1095" height="448" rx="12" fill="#F0FDFA" stroke="#14B8A6" stroke-width="2" />
+  <text x="104" y="340" class="sans layer-tag" fill="#0F766E">ZONE A · READ-ONLY ANALYSIS PIPELINE (SF-01 — SOURCE FILES NEVER MODIFIED)</text>
+
+  <!-- P1-P3 Card -->
+  <rect x="104" y="356" width="328" height="172" rx="10" fill="#FFFFFF" stroke="#2DD4BF" stroke-width="1.8" filter="url(#shadow)" />
+  <rect x="104" y="356" width="328" height="32" rx="10" fill="#0D9488" />
+  <text x="120" y="377" class="sans badge-txt" fill="#FFFFFF">P1–P3 · SCOPE, SCAN &amp; INVENTORY</text>
+  <text x="120" y="408" class="sans card-sub">Modules: <tspan class="mono">config, scanner, fs_read</tspan></text>
+  <text x="120" y="432" class="sans body-txt">• Streaming <tspan class="mono">os.scandir</tspan> + <tspan class="mono">lstat</tspan> (5k batches)</text>
+  <text x="120" y="454" class="sans body-txt">• Reparse/junction non-traversal (<tspan class="mono">SF-06</tspan>)</text>
+  <text x="120" y="476" class="sans body-txt">• OneDrive placeholders never hydrated</text>
+  <text x="120" y="498" class="sans body-txt">• Hard-blocked OS paths &amp; exclusions</text>
+  <text x="120" y="518" class="sans small-txt" fill="#0F766E">Resumable checkpoints · Volume + FileID</text>
+
+  <!-- Arrow P1-P3 -> P4 -->
+  <line x1="432" y1="442" x2="466" y2="442" stroke="#0F766E" stroke-width="2.4" marker-end="url(#arrow-teal)" />
+
+  <!-- P4 Card -->
+  <rect x="470" y="356" width="342" height="172" rx="10" fill="#FFFFFF" stroke="#2DD4BF" stroke-width="1.8" filter="url(#shadow)" />
+  <rect x="470" y="356" width="342" height="32" rx="10" fill="#0D9488" />
+  <text x="486" y="377" class="sans badge-txt" fill="#FFFFFF">P4 · PROJECT &amp; BUNDLE DETECTOR</text>
+  <text x="486" y="408" class="sans card-sub">Module: <tspan class="mono">project_detector</tspan></text>
+  <text x="486" y="432" class="sans body-txt">• Code: Python, Node, .NET, JVM, Rust, Go</text>
+  <text x="486" y="454" class="sans body-txt">• Creative/AI: Adobe, Blender, Resolve, ML</text>
+  <text x="486" y="476" class="sans body-txt">• <tspan class="mono">installed_bundle</tspan>: Steam, <tspan class="mono">.exe+.dll/.pak</tspan></text>
+  <text x="486" y="498" class="sans body-txt">• Outermost monorepo protection (<tspan class="mono">SF-05</tspan>)</text>
+  <text x="486" y="518" class="sans small-txt" fill="#0F766E">All members -&gt; PROJECT_MEMBER / PROTECTED</text>
+
+  <!-- Arrow P4 -> P5 -->
+  <line x1="812" y1="442" x2="846" y2="442" stroke="#0F766E" stroke-width="2.4" marker-end="url(#arrow-teal)" />
+
+  <!-- P5 Card -->
+  <rect x="850" y="356" width="306" height="172" rx="10" fill="#FFFFFF" stroke="#2DD4BF" stroke-width="1.8" filter="url(#shadow)" />
+  <rect x="850" y="356" width="306" height="32" rx="10" fill="#0D9488" />
+  <text x="866" y="377" class="sans badge-txt" fill="#FFFFFF">P5 · DEPENDENCY ADAPTERS</text>
+  <text x="866" y="408" class="sans card-sub">Module: <tspan class="mono">dependency_analyzer</tspan></text>
+  <text x="866" y="432" class="sans body-txt">• Support A/B: AST, config, XML parsers</text>
+  <text x="866" y="454" class="sans body-txt">• Support C: Opaque binaries &amp; sidecars</text>
+  <text x="866" y="476" class="sans body-txt">• Reports <tspan class="mono">discovered, blind_spots</tspan></text>
+  <text x="866" y="498" class="sans body-txt">• External targets -&gt; <tspan class="mono">DEPENDENCY_TARGET</tspan></text>
+  <text x="866" y="518" class="sans small-txt" fill="#0F766E">Confidence &lt; 0.60 or blind spot -&gt; PROTECTED</text>
+
+  <!-- Connector from P5 down to P6 -->
+  <path d="M 1003 528 L 1003 550 L 352 550 L 352 566" fill="none" stroke="#0F766E" stroke-width="2.4" marker-end="url(#arrow-teal)" />
+
+  <!-- P6 Card -->
+  <rect x="104" y="570" width="510" height="172" rx="10" fill="#FFFFFF" stroke="#2DD4BF" stroke-width="1.8" filter="url(#shadow)" />
+  <rect x="104" y="570" width="510" height="32" rx="10" fill="#0F766E" />
+  <text x="120" y="591" class="sans badge-txt" fill="#FFFFFF">P6 · 3-TIER INDEPENDENT FILE CLASSIFIER (<tspan class="mono">classifier, ai</tspan>)</text>
+  <text x="120" y="622" class="sans body-txt"><tspan font-weight="700" fill="#0F766E">Eligible:</tspan> Only <tspan class="mono">INDEPENDENT</tspan> files (safety overrides <tspan class="mono">R-SAFE-001..009</tspan> first)</text>
+  <text x="120" y="646" class="sans body-txt"><tspan font-weight="700">Tier 1 (Default · 90–95%):</tspan> Deterministic YAML rules, EXIF, magic bytes</text>
+  <text x="120" y="668" class="sans body-txt"><tspan font-weight="700">Tier 2 (Fallback):</tspan> <tspan class="mono">Needs Manual Review</tspan> queue (never guessed)</text>
+  <text x="120" y="690" class="sans body-txt"><tspan font-weight="700">Tier 3 (Opt-In Only):</tspan> Localhost Ollama (<tspan class="mono">qwen3.5:9b</tspan>), cached in SQLite</text>
+  <text x="120" y="714" class="sans small-txt" fill="#0F766E">Lazy BLAKE2b-256 duplicate detection (size -&gt; quick hash -&gt; full hash)</text>
+
+  <!-- Arrow P6 -> P7-P8 -->
+  <line x1="614" y1="656" x2="648" y2="656" stroke="#0F766E" stroke-width="2.4" marker-end="url(#arrow-teal)" />
+
+  <!-- P7-P8 Card -->
+  <rect x="652" y="570" width="504" height="172" rx="10" fill="#FFFFFF" stroke="#2DD4BF" stroke-width="1.8" filter="url(#shadow)" />
+  <rect x="652" y="570" width="504" height="32" rx="10" fill="#0F766E" />
+  <text x="668" y="591" class="sans badge-txt" fill="#FFFFFF">P7–P8 · RISK SCORING &amp; DETERMINISTIC PLANNER (<tspan class="mono">planner</tspan>)</text>
+  <text x="668" y="622" class="sans body-txt">• Risk bands: <tspan font-weight="700" fill="#047857">LOW</tspan> · <tspan font-weight="700" fill="#B45309">MEDIUM</tspan> · <tspan font-weight="700" fill="#C2410C">HIGH</tspan> · <tspan font-weight="700" fill="#B91C1C">BLOCKED</tspan> (<tspan class="mono">SF-12, SF-13</tspan>)</text>
+  <text x="668" y="646" class="sans body-txt">• Protected projects, blind spots &amp; hardlinks -&gt; hard <tspan class="mono">BLOCKED</tspan></text>
+  <text x="668" y="668" class="sans body-txt">• Move-only plan (<tspan class="mono">SF-04</tspan>); duplicates reported, never deleted</text>
+  <text x="668" y="690" class="sans body-txt">• Collision policy: fail or deterministic content-hash suffix (<tspan class="mono">SF-07</tspan>)</text>
+  <text x="668" y="714" class="sans small-txt" fill="#0F766E">Outputs immutable <tspan class="mono">plan_hash</tspan> + full source-&gt;target preview</text>
+
+  <!-- ==================== SAFETY GATE ==================== -->
+  <rect x="1196" y="314" width="144" height="448" rx="12" fill="#FEF2F2" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="8,5" />
+  <rect x="1208" y="328" width="120" height="40" rx="8" fill="#DC2626" />
+  <text x="1268" y="346" text-anchor="middle" class="sans badge-txt" fill="#FFFFFF">SAFETY GATE</text>
+  <text x="1268" y="361" text-anchor="middle" class="mono badge-txt" fill="#FEE2E2">SF-02/03/09</text>
+
+  <text x="1268" y="398" text-anchor="middle" class="sans gate-txt">1. Dry-Run Default</text>
+  <text x="1268" y="416" text-anchor="middle" class="small-txt" fill="#7F1D1D">(Preview only)</text>
+
+  <text x="1268" y="452" text-anchor="middle" class="sans gate-txt">2. Explicit Trigger</text>
+  <text x="1268" y="470" text-anchor="middle" class="mono small-txt" fill="#7F1D1D">--execute / UI</text>
+
+  <text x="1268" y="506" text-anchor="middle" class="sans gate-txt">3. Plan Integrity</text>
+  <text x="1268" y="524" text-anchor="middle" class="mono small-txt" fill="#7F1D1D">APPROVED + hash</text>
+
+  <text x="1268" y="560" text-anchor="middle" class="sans gate-txt">4. Hard Preflight</text>
+  <text x="1268" y="578" text-anchor="middle" class="small-txt" fill="#7F1D1D">Locks, Space+10%</text>
+  <text x="1268" y="594" text-anchor="middle" class="small-txt" fill="#7F1D1D">Vol ID, Reparse</text>
+
+  <text x="1268" y="630" text-anchor="middle" class="sans gate-txt">5. Code Guard</text>
+  <text x="1268" y="648" text-anchor="middle" class="mono small-txt" fill="#7F1D1D">ExecutionToken</text>
+
+  <!-- Gate Crossing Arrow -->
+  <line x1="1156" y1="686" x2="1372" y2="686" stroke="#DC2626" stroke-width="3" marker-end="url(#arrow-red)" />
+  <rect x="1208" y="698" width="120" height="24" rx="6" fill="#FEE2E2" stroke="#F87171" stroke-width="1" />
+  <text x="1268" y="714" text-anchor="middle" class="sans badge-txt" fill="#991B1B">APPROVED ONLY</text>
+
+  <!-- Right Zone: Write-Ahead Mutation & Recovery -->
+  <rect x="1360" y="314" width="478" height="448" rx="12" fill="#ECFDF5" stroke="#10B981" stroke-width="2" />
+  <text x="1382" y="340" class="sans layer-tag" fill="#047857">ZONE B · WRITE-AHEAD MUTATION &amp; RECOVERY</text>
+
+  <!-- P9-P10 Card -->
+  <rect x="1382" y="356" width="434" height="190" rx="10" fill="#FFFFFF" stroke="#34D399" stroke-width="1.8" filter="url(#shadow)" />
+  <rect x="1382" y="356" width="434" height="32" rx="10" fill="#059669" />
+  <text x="1398" y="377" class="sans badge-txt" fill="#FFFFFF">P9–P10 · WRITE-AHEAD EXECUTOR (<tspan class="mono">executor</tspan>)</text>
+  <text x="1398" y="408" class="sans body-txt">• <tspan class="mono">BEGIN IMMEDIATE</tspan> -&gt; commit <tspan class="mono">INTENT_RECORDED</tspan> first (<tspan class="mono">SF-03</tspan>)</text>
+  <text x="1398" y="432" class="sans body-txt">• <tspan font-weight="700">Same-Volume:</tspan> Atomic <tspan class="mono">MoveFileExW</tspan> (no overwrite)</text>
+  <text x="1398" y="456" class="sans body-txt">• <tspan font-weight="700">Cross-Volume (<tspan class="mono">SF-08</tspan>):</tspan> Copy <tspan class="mono">.ifm_tmp</tspan> -&gt; <tspan class="mono">fsync</tspan> -&gt; verify</text>
+  <text x="1398" y="478" class="sans body-txt">  <tspan class="mono">BLAKE2b-256</tspan> -&gt; atomic rename -&gt; journaled source unlink</text>
+  <text x="1398" y="502" class="sans body-txt">• Preserves timestamps (<tspan class="mono">copystat</tspan>); logs ACL notices</text>
+  <text x="1398" y="528" class="sans small-txt" fill="#047857">Holds exclusive ExecutionToken for fs_mutate primitives</text>
+
+  <!-- Arrow P9-P10 -> P11 -->
+  <line x1="1599" y1="546" x2="1599" y2="578" stroke="#047857" stroke-width="2.4" marker-end="url(#arrow-green)" />
+
+  <!-- P11 Card -->
+  <rect x="1382" y="582" width="434" height="160" rx="10" fill="#FFFFFF" stroke="#34D399" stroke-width="1.8" filter="url(#shadow)" />
+  <rect x="1382" y="582" width="434" height="32" rx="10" fill="#047857" />
+  <text x="1398" y="603" class="sans badge-txt" fill="#FFFFFF">P11 · VERIFY, COMMIT &amp; ROLLBACK (<tspan class="mono">rollback</tspan>)</text>
+  <text x="1398" y="634" class="sans body-txt">• Post-op verification: size + hash -&gt; <tspan class="mono">VERIFIED</tspan> (<tspan class="mono">SF-11</tspan>)</text>
+  <text x="1398" y="658" class="sans body-txt">• Tx becomes <tspan class="mono">COMMITTED</tspan> only when all ops verify</text>
+  <text x="1398" y="682" class="sans body-txt">• Startup crash reconciliation (<tspan class="mono">SF-10</tspan>) flags <tspan class="mono">AMBIGUOUS</tspan></text>
+  <text x="1398" y="706" class="sans body-txt">• Reverse moves in reverse order: <tspan class="mono">ifm rollback --tx &lt;id&gt;</tspan></text>
+  <text x="1398" y="728" class="sans small-txt" fill="#047857">Zero silent data loss on crash at any boundary</text>
+
+  <!-- ==================== LAYER 3: PERSISTENCE & OS ==================== -->
+  <!-- Clean orthogonal arrows between Layer 2 and Layer 3 (lines first, pills on top) -->
+  <line x1="460" y1="766" x2="460" y2="834" stroke="#4338CA" stroke-width="2.2" marker-start="url(#arrow-indigo)" marker-end="url(#arrow-indigo)" />
+  <line x1="1080" y1="834" x2="1080" y2="766" stroke="#475569" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#arrow-slate)" />
+  <path d="M 1430 766 L 1430 818 L 890 818 L 890 834" fill="none" stroke="#4338CA" stroke-width="2.2" marker-start="url(#arrow-indigo)" marker-end="url(#arrow-indigo)" />
+  <line x1="1660" y1="766" x2="1660" y2="834" stroke="#047857" stroke-width="2.6" marker-end="url(#arrow-green)" />
+
+  <rect x="352" y="788" width="216" height="24" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1" />
+  <text x="460" y="804" text-anchor="middle" class="sans badge-txt" fill="#3730A3">Catalog State (SQLite Only)</text>
+
+  <rect x="980" y="788" width="200" height="24" rx="12" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1" />
+  <text x="1080" y="804" text-anchor="middle" class="sans badge-txt" fill="#334155">fs_read (Metadata Only)</text>
+
+  <rect x="1205" y="806" width="180" height="24" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1" />
+  <text x="1295" y="822" text-anchor="middle" class="sans badge-txt" fill="#3730A3">Tx Journal &amp; Audit</text>
+
+  <rect x="1525" y="788" width="270" height="24" rx="12" fill="#ECFDF5" stroke="#34D399" stroke-width="1" />
+  <text x="1660" y="804" text-anchor="middle" class="sans badge-txt" fill="#047857">ExecutionToken-Gated Mutations Only</text>
+
+  <!-- SQLite WAL Box -->
+  <rect x="60" y="838" width="900" height="196" rx="14" fill="#EEF2FF" stroke="#818CF8" stroke-width="2" filter="url(#shadow)" />
+  <text x="84" y="866" class="sans layer-tag" fill="#4338CA">PERSISTENCE LAYER · SINGLE SOURCE OF STATE (SF-16)</text>
+  <text x="84" y="894" class="sans card-title">SQLite WAL Database (<tspan class="mono" fill="#4338CA">%LOCALAPPDATA%\ifm\ifm.db</tspan>)</text>
+  <text x="84" y="920" class="mono body-txt" fill="#312E81">PRAGMA journal_mode=WAL; synchronous=FULL; foreign_keys=ON; busy_timeout=5000;</text>
+  <text x="84" y="950" class="sans body-txt"><tspan font-weight="700">Inventory &amp; Graph:</tspan> <tspan class="mono">scans · scan_roots · files · file_hashes · projects · dependency_edges</tspan></text>
+  <text x="84" y="974" class="sans body-txt"><tspan font-weight="700">Classify &amp; Plan:</tspan> <tspan class="mono">classifications · classification_cache · duplicate_groups · plans · plan_items</tspan></text>
+  <text x="84" y="998" class="sans body-txt"><tspan font-weight="700">Journal &amp; Audit:</tspan> <tspan class="mono">transactions · transaction_operations · audit_log</tspan> (append-only triggers, <tspan class="mono">SF-17</tspan>)</text>
+
+  <!-- Windows 11 Filesystem Box -->
+  <rect x="990" y="838" width="870" height="196" rx="14" fill="#F1F5F9" stroke="#64748B" stroke-width="2" filter="url(#shadow)" />
+  <text x="1014" y="866" class="sans layer-tag" fill="#334155">OS &amp; STORAGE LAYER · WINDOWS 11 x64 NTFS</text>
+  <text x="1014" y="894" class="sans card-title">Windows 11 Filesystem (<tspan class="mono" fill="#0F766E">fs_read</tspan> vs <tspan class="mono" fill="#047857">fs_mutate</tspan>)</text>
+  <text x="1014" y="924" class="sans body-txt"><tspan font-weight="700">Read-Only (<tspan class="mono">fs_read</tspan>):</tspan> <tspan class="mono">os.scandir</tspan>, <tspan class="mono">lstat</tspan>, Win32 reparse/cloud flags, volume serial &amp; file index</text>
+  <text x="1014" y="950" class="sans body-txt"><tspan font-weight="700">Mutation (<tspan class="mono">fs_mutate</tspan>):</tspan> Restricted strictly to <tspan class="mono">executor</tspan> &amp; <tspan class="mono">rollback</tspan> with valid <tspan class="mono">ExecutionToken</tspan></text>
+  <text x="1014" y="976" class="sans body-txt"><tspan font-weight="700">Edge Safety:</tspan> Extended <tspan class="mono">\\?\</tspan> long paths (&gt;240 chars) · Non-traversal of junctions · Reserved-name checks</text>
+  <text x="1014" y="1002" class="sans body-txt"><tspan font-weight="700">Multi-Drive:</tspan> SSD (<tspan class="mono">C:</tspan>) &amp; External HDD (<tspan class="mono">D:\Organized</tspan>) · Volume identity + 10% headroom preflight</text>
+
+  <!-- Footer -->
+  <text x="60" y="1060" class="sans small-txt">Canonical rule: "The absence of detected dependencies is not evidence of safety." · When in doubt: PROTECT, do not move.</text>
+  <text x="1860" y="1060" text-anchor="end" class="mono small-txt">FILEMANAGER (ifm) · Architecture v1 Baseline</text>
+</svg>

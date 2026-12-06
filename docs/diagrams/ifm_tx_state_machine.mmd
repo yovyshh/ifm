@@ -1,0 +1,33 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Arial, sans-serif','fontSize':'16px'}}}%%
+stateDiagram-v2
+    direction TB
+
+    [*] --> OPEN: plan approved, transaction created
+
+    OPEN --> EXECUTING: preflight OK and all intents committed
+    OPEN --> ABORTED: preflight hard failure, no file touched
+
+    EXECUTING --> VERIFIED: every operation VERIFIED
+    EXECUTING --> ROLLBACK_REQUIRED: operation failed or crash
+
+    VERIFIED --> COMMITTED: post-check passed
+    COMMITTED --> ROLLING_BACK: explicit rollback of committed tx
+
+    ROLLBACK_REQUIRED --> ROLLING_BACK: ifm rollback --tx id --execute
+    ROLLING_BACK --> ROLLED_BACK: all operations reversed
+    ROLLING_BACK --> PARTIAL_ROLLBACK: conflict or ambiguous state
+    PARTIAL_ROLLBACK --> ROLLING_BACK: human resolves, then retry
+
+    ROLLED_BACK --> [*]
+    COMMITTED --> [*]
+    ABORTED --> [*]
+
+    note right of OPEN
+        Journal rows exist before
+        any filesystem mutation.
+    end note
+
+    note right of PARTIAL_ROLLBACK
+        Both files are kept.
+        Requires ifm verify --tx id.
+    end note

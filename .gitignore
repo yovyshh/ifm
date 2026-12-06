@@ -1,0 +1,34 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Test, lint, and type-checker caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local runtime state & SQLite databases (never commit user state)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+
+# Machine-specific local tool configs & secrets
+.env
+.env.*
+docs/diagrams/puppeteer.json
+
+# OS artifacts
+Thumbs.db
+Desktop.ini

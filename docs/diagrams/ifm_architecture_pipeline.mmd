@@ -1,0 +1,64 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Arial, sans-serif','fontSize':'16px','primaryColor':'#ffffff','primaryBorderColor':'#57606a','lineColor':'#57606a'}}}%%
+flowchart TB
+    classDef iface fill:#e8f0fe,stroke:#1a73e8,color:#0b2d5c
+    classDef core fill:#f1f8e9,stroke:#43780f,color:#1f3d0b
+    classDef gate fill:#ffebee,stroke:#c5221f,color:#5c1413,stroke-width:3px
+    classDef mutate fill:#fdecea,stroke:#c5221f,color:#5c1413
+    classDef store fill:#f3e8fd,stroke:#7627bb,color:#3d1262
+
+    subgraph L1["Interface layer - thin clients"]
+        CLI["ifm CLI<br/>headless, --json, exit codes 0-10"]
+        UI["PySide6 UI<br/>exactly 7 sections"]
+    end
+
+    SVC["core.service<br/>facade: one method per workflow"]
+
+    subgraph L2["Read-only analysis lane - P1 to P9 - DB writes only, never user files"]
+        P1["P1 Scope and policy<br/>roots, exclusions, policy_hash"]
+        P2["P2 Scan<br/>os.scandir + lstat<br/>no reparse traversal, no cloud hydration"]
+        P3["P3 Inventory<br/>path + path_norm, volume_serial, file_id"]
+        P4["P4 Project and installed_bundle detection<br/>PROTECTED / PROJECT_MEMBER"]
+        P5["P5 Dependency adapters<br/>discovered / not_inspected / confidence / blind_spots"]
+        P6["P6 Three-tier classification<br/>Tier 1 rules, then Tier 2 review, then Tier 3 local Ollama (off)"]
+        P7["P7 Risk and hard blockers<br/>LOW / MEDIUM / HIGH / BLOCKED"]
+        P8["P8 Deterministic plan<br/>plan_hash over canonical JSON"]
+        P9["P9 Preview and explicit approval<br/>APPROVED binds plan_id + plan_hash"]
+    end
+
+    GATE{{"SAFETY GATE<br/>dry-run by default, mutation needs --execute"}}
+
+    subgraph L3["Write-ahead mutation lane - P10 to P11 - only lane that changes files"]
+        P10["P10 Executor<br/>ExecutionToken, journal intent before mutation"]
+        V["Verify each operation<br/>size / mtime / blake2b-256"]
+        P11["P11 Commit<br/>all operations VERIFIED then COMMITTED"]
+        RB["Rollback branch<br/>ifm rollback --tx id --execute"]
+    end
+
+    DB[("SQLite WAL<br/>inventory, edges, plans, journal, audit")]
+    FS[("Windows filesystem<br/>C: SSD, D: HDD external")]
+
+    CLI --> SVC
+    UI --> SVC
+    SVC --> P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7 --> P8 --> P9
+    P9 --> GATE
+    GATE --> P10
+    P10 --> V --> P11
+    P10 -. "failure or crash" .-> RB
+    P11 -. "explicit reversal" .-> RB
+    RB --> P11
+    P2 --> FS
+    P10 --> FS
+    RB --> FS
+    P3 --> DB
+    P4 --> DB
+    P5 --> DB
+    P6 --> DB
+    P8 --> DB
+    P10 --> DB
+    RB --> DB
+
+    class CLI,UI iface
+    class SVC,P1,P2,P3,P4,P5,P6,P7,P8,P9 core
+    class GATE gate
+    class P10,V,P11,RB mutate
+    class DB,FS store

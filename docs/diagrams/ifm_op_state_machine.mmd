@@ -1,0 +1,40 @@
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Arial, sans-serif','fontSize':'16px'}}}%%
+stateDiagram-v2
+    direction TB
+
+    [*] --> PENDING
+
+    PENDING --> INTENT_RECORDED: journal committed (BEGIN IMMEDIATE)
+    PENDING --> SKIPPED: plan item excluded
+
+    INTENT_RECORDED --> IN_PROGRESS: mutation started
+    IN_PROGRESS --> APPLIED: copy or rename done
+    APPLIED --> VERIFIED: size / mtime / hash check passed
+
+    IN_PROGRESS --> FAILED: error
+    APPLIED --> FAILED: verification mismatch
+
+    FAILED --> ROLLED_BACK: reversal verified
+    APPLIED --> ROLLED_BACK: reversal verified
+    VERIFIED --> ROLLED_BACK: rollback verified
+
+    INTENT_RECORDED --> AMBIGUOUS: crash, state unclear
+    IN_PROGRESS --> AMBIGUOUS: crash, state unclear
+    APPLIED --> AMBIGUOUS: source and destination conflict
+
+    AMBIGUOUS --> VERIFIED: ifm verify proves destination
+    AMBIGUOUS --> ROLLED_BACK: ifm verify proves source
+
+    VERIFIED --> [*]
+    ROLLED_BACK --> [*]
+    SKIPPED --> [*]
+
+    note right of INTENT_RECORDED
+        Write-ahead point:
+        committed before the mutation.
+    end note
+
+    note right of AMBIGUOUS
+        No auto-delete, no guessing.
+        Transaction becomes PARTIAL_ROLLBACK.
+    end note
