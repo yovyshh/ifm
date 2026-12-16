@@ -1,0 +1,20 @@
+[package]
+name = "ifm-cli"
+description = "Thin headless command-line interface for ifm."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "ifm"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+ifm-engine = { path = "../ifm-engine" }
+serde_json = "1"
+
+[lints]
+workspace = true

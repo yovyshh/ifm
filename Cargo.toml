@@ -6,6 +6,7 @@ members = [
     "crates/ifm-platform",
     "crates/ifm-ai",
     "crates/ifm-engine",
+    "crates/ifm-cli",
 ]
 
 [workspace.package]
