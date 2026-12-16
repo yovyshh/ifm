@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/ifm-core", "crates/ifm-store"]
+members = ["crates/ifm-core", "crates/ifm-store", "crates/ifm-platform"]
 
 [workspace.package]
 version = "0.0.0"
