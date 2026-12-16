@@ -102,7 +102,8 @@ anything it cannot resolve stays in Tier 2.
 | `METADATA_RULE_CONFIDENCE` | `0.95-0.98` | EXIF/document/media metadata supports the category |
 | `WEAK_NAME_CONFIDENCE` | `0.70-0.85` | Filename/path heuristic only; usually review |
 
-The thresholds are configuration constants in `classifier.py`, not hidden magic numbers.
+The thresholds are configuration constants in the Rust classifier module
+(`ifm-engine::classifier`), not hidden magic numbers.
 Changing them requires updated tests and a new rule-pack version hash.
 
 ---
@@ -111,7 +112,7 @@ Changing them requires updated tests and a new rule-pack version hash.
 
 ### 4.1 Rule schema
 
-Rules are YAML packs under `rules/` and are loaded into immutable Python rule objects at
+Rules are YAML packs under `rules/` and are loaded into immutable Rust rule structs at
 startup. A rule never executes arbitrary code.
 
 ```yaml
@@ -218,7 +219,8 @@ These rules run before any category rule:
 
 ### 4.5 Photo, screenshot, wallpaper rules
 
-Image metadata is read with Pillow (dimensions, EXIF, frame count). No OCR in v1.
+Image metadata is read with a Rust image metadata crate/parser (dimensions, EXIF, frame
+count). No OCR in v1.
 
 | Rule ID | Condition | Category / subcategory | Confidence |
 |---|---|---|---:|
@@ -259,13 +261,14 @@ image. They are never separated.
 | `R-DOC-008` | No extension, text-like content | `Needs Manual Review` | 0.60 |
 
 Office metadata is read from `docProps/core.xml` inside the zip; external links are not
-followed. PDF metadata is optional (`pypdf` extra); if unavailable, extension/magic still
-supports `Documents/PDF` at 0.95.
+followed. PDF metadata is optional via an approved Rust PDF metadata parser; if unavailable,
+extension/magic still supports `Documents/PDF` at 0.95.
 
 ### 4.7 Media rules
 
-Video/audio metadata uses `ffprobe` from `static_ffmpeg` (or a bundled binary). If `ffprobe`
-is unavailable, extension-only results cap at 0.85 and go to review.
+Video/audio metadata uses `ffprobe` from a bundled binary or a documented optional path
+(`ffmpeg` is not assumed on `PATH`). If `ffprobe` is unavailable, extension-only results cap
+at 0.85 and go to review.
 
 | Rule ID | Condition | Category / subcategory | Confidence |
 |---|---|---|---:|

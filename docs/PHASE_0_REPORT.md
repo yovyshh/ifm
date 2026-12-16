@@ -1,5 +1,8 @@
 # Phase 0 Completion & Project Progress Report
 
+> **Superseded by [`PHASE_R0_REPORT.md`](PHASE_R0_REPORT.md).** Historical Python Phase 0
+> record preserved for context only; the active baseline is the Rust workspace.
+
 **Project:** Intelligent File Manager (`ifm`)  
 **Date:** 2026-12-06  
 **Current Milestone:** Phase 0 Complete (Ready for Phase 1)

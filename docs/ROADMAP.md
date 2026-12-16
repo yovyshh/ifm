@@ -14,38 +14,52 @@ proven before the UI. Packaging is last.
 
 ```mermaid
 flowchart LR
-    P0["Phase 0<br/>Environment + .venv"] --> P1["Phase 1<br/>SQLite + Scanner + Detector"]
-    P1 --> P2["Phase 2<br/>Dependencies + Risk + pytest"]
-    P2 --> P3["Phase 3<br/>Classifier + Ollama"]
-    P3 --> P4["Phase 4<br/>Planner + Executor + CLI + Rollback"]
-    P4 --> P5["Phase 5<br/>7-Section PySide6 UI"]
-    P5 --> P6["Phase 6<br/>PyInstaller + E2E"]
+    R0["R0<br/>Rust workspace + lints + ifm doctor"] --> R1["R1<br/>SQLite + Scanner + Detector"]
+    R1 --> R2["R2<br/>Dependencies + Risk + cargo test"]
+    R2 --> R3["R3<br/>Classifier + Ollama"]
+    R3 --> R4["R4<br/>Planner + Executor + CLI + Rollback"]
+    R4 --> R5["R5<br/>7-Section Tauri v2 UI"]
+    R5 --> R6["R6<br/>Release packaging + E2E"]
 ```
 
 | Phase | Outcome | Safety rules introduced | Gate |
 |---|---|---|---|
-| 0 | Reproducible `.venv`, recorded machine baseline | — | `ifm doctor` environment checks, no global installs |
-| 1 | Durable inventory, reparse-safe scan, project boundaries | SF-01, SF-05, SF-06, SF-10, SF-16 | Scanner/detector tests + benchmark |
-| 2 | Dependency graph, adapter contract, risk scoring | SF-05, SF-12, SF-13, SF-15 | Adapter contract + opaque-format tests |
-| 3 | Tier 1/2/3 classification, duplicate detection | SF-13, SF-14, SF-15 | Golden-set precision/review-rate gates |
-| 4 | Deterministic plan, write-ahead executor, CLI, rollback | SF-02, SF-03, SF-04, SF-07, SF-08, SF-09, SF-11 | Fault-injection + crash-recovery suite |
-| 5 | Seven-section review/approve UI | SF-02, SF-14, SF-17 | Offscreen UI tests + no-FS-write test |
-| 6 | Packaged `ifm.exe` and `ifm-ui.exe` | All | Clean-VM E2E + rollback |
+| R0 | Reproducible Rust workspace, safety lints, read-only `ifm doctor`, machine baseline | — | `cargo fmt`/`clippy`/`test` + read-only `ifm doctor` |
+| R1 | Durable inventory, reparse-safe scan, project boundaries | SF-01, SF-05, SF-06, SF-10, SF-16 | Scanner/detector tests + benchmark |
+| R2 | Dependency graph, adapter contract, risk scoring | SF-05, SF-12, SF-13, SF-15 | Adapter contract + opaque-format tests |
+| R3 | Tier 1/2/3 classification, duplicate detection | SF-13, SF-14, SF-15 | Golden-set precision/review-rate gates |
+| R4 | Deterministic plan, write-ahead executor, CLI, rollback | SF-02, SF-03, SF-04, SF-07, SF-08, SF-09, SF-11 | Fault-injection + crash-recovery suite |
+| R5 | Seven-section review/approve Tauri v2 UI | SF-02, SF-14, SF-17 | Headless UI tests + no-FS-write test |
+| R6 | Packaged `ifm.exe` and `ifm-ui.exe` | All | Clean-VM E2E + rollback |
 
 ---
 
-## 2. Phase 0 — Environment and `.venv`
+## 2. Phase R0 — Rust workspace, safety lints, and `ifm doctor` (complete)
 
 ### 2.1 Goal
 
-Create a reproducible, isolated development environment on the current machine and record the
-actual baseline. Do not reuse the old laptop's specs.
+Replace the Python Phase 0 baseline with a Rust workspace (edition 2024, MSRV 1.85) that
+encodes the approved crate boundaries, enforces the non-destructive clippy rules, and ships the
+read-only `ifm doctor` CLI before R1 begins.
 
-### 2.2 Recorded baseline (2026-12-06)
+### 2.2 Result (2026-12-16)
+
+- Workspace crates: `ifm-core`, `ifm-store`, `ifm-platform`, `ifm-ai`, `ifm-engine`, `ifm-cli`.
+- Toolchain: rustc/cargo 1.94.0; dependencies: `rusqlite` 0.37 (bundled SQLite 3.50.2),
+  `windows-sys` 0.61, `clap` 4, `serde`/`serde_json`.
+- `ifm doctor [--json]` reports Windows version (via `RtlGetVersion`), package version, SQLite
+  version, DB path (reported only; never created), cwd, drive free space, localhost-only Ollama
+  probe, and best-effort `nvidia-smi` GPU info with a 5-second timeout.
+- Verified: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`; see [`PHASE_R0_REPORT.md`](PHASE_R0_REPORT.md).
+- Python Phase 0 baseline removed; [`PHASE_0_REPORT.md`](PHASE_0_REPORT.md) and
+  `chat_history.md` remain as historical records.
+
+### 2.3 Recorded machine baseline (2026-12-06)
 
 | Item | Actual value |
 |---|---|
-| Workspace | `C:\Users\Windows 11 Pro\Videos\Projects\FILEMANAGER` |
+| Workspace | `C:\Users\Windows 11 Pro\Videos\05 Code & Dev\Projects\FILEMANAGER` |
 | OS | Windows 11 Pro 10.0.26300 x64 |
 | CPU | AMD Ryzen 7 9700X, 8C/16T |
 | RAM | 16 GB total (15.38 GiB reported) |
@@ -53,100 +67,39 @@ actual baseline. Do not reuse the old laptop's specs.
 | Disk C: | 954 GB SSD, 191.5 GB free |
 | Disk D: | 1,397 GB HDD (WD Elements 2621, likely external), 638.2 GB free |
 | Long paths | `LongPathsEnabled=1` |
-| Python default | 3.14.2 at `C:\Users\Windows 11 Pro\AppData\Local\Python\pythoncore-3.14-64\python.exe` |
-| Python alternatives | 3.12.10, 3.11.9 |
-| pip | 26.1.2 |
-| SQLite | 3.50.4 |
-| PySide6 | Not installed; 6.12.1 wheel available for Python 3.14 (`cp310-abi3`) |
-| PyInstaller | Not installed; 6.22.3 available |
+| Rust toolchain | rustc/cargo 1.94.0 at `C:\Users\Windows 11 Pro\.cargo\bin\`; edition 2024, MSRV 1.85 |
+| SQLite | 3.50.2 bundled via `rusqlite` 0.37 |
 | Ollama | Client 0.40.21 installed; API not running; `qwen3.5:9b` present (5.24 GB + 0.86 GB projector) |
-| Other | git 2.52.0, Node v24.13.0, ripgrep; `ffmpeg`/`7z` CLIs absent; Python `static_ffmpeg` present |
+| Other | git 2.52.0, Node v24.13.0, ripgrep; `ffmpeg`/`7z` CLIs absent |
 
-**Decision:** use Python **3.14.2** for `.venv`. If a required native wheel is missing, switch
-the entire `.venv` to **3.12.10** and record the switch in `README.md` and this roadmap.
-
-### 2.3 Tasks
-
-1. Confirm `py -3.14 --version` is 3.14.2.
-2. Create `.venv` at the workspace root.
-3. Upgrade pip inside `.venv`.
-4. Install core and development dependencies; defer PySide6 and PyInstaller to their phases.
-5. Create `pyproject.toml`, `requirements-core.txt`, `requirements-dev.txt`,
-   `requirements-ui.txt`, and `requirements.lock`.
-6. Configure `pytest`, `ruff`, and `mypy` in `pyproject.toml`.
-7. Add a minimal `ifm doctor` skeleton that reports the environment; no scanning yet.
-8. Record Ollama status. Start it only if the user wants Tier 3 smoke tests:
-   `ollama serve` or the desktop app. Verify `GET /api/tags`.
-9. Record `nvidia-smi` output and free space.
-
-### 2.4 Commands
+### 2.4 Verification commands
 
 ```powershell
-py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install `
-    httpx pillow pywin32 PyYAML tomli-w `
-    pytest pytest-timeout ruff mypy
-.\.venv\Scripts\python.exe -m pip freeze > requirements.lock
-```
-
-Phase 5 adds:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install PySide6==6.12.1 pytest-qt
-```
-
-Phase 6 adds:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
-```
-
-Do not use bare `python`, `pip`, or `pytest` from `PATH`. The machine's default interpreter is
-3.14.2, but isolation still matters.
-
-### 2.5 Exit criteria
-
-- `.venv\Scripts\python.exe` exists and reports 3.14.2.
-- `sys.prefix` points inside `.venv`.
-- `sqlite3.sqlite_version_info >= (3, 35)` (actual 3.50.4).
-- `pytest --version`, `ruff --version`, and `mypy --version` run from `.venv`.
-- `pip freeze` is captured in `requirements.lock`.
-- No project package was installed globally.
-- `ifm doctor` reports Python, SQLite, DB path, free space, package versions, Ollama status,
-  and GPU.
-- Ollama status is recorded as either "reachable with models" or "not running" (current state:
-  not running).
-
-### 2.6 Verification tests
-
-```powershell
-.\.venv\Scripts\python.exe -c "import sys, sqlite3; print(sys.prefix); print(sys.version); print(sqlite3.sqlite_version)"
-.\.venv\Scripts\python.exe -m pytest --version
-.\.venv\Scripts\python.exe -m ifm doctor --json
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" fmt --all -- --check
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" clippy --workspace --all-targets -- -D warnings
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" test --workspace
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" run -p ifm-cli -- doctor --json
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
-ollama --version
-try { Invoke-WebRequest http://127.0.0.1:11434/api/tags -UseBasicParsing } catch { $_.Exception.Message }
 ```
 
-**Failure handling:** if PySide6 or PyInstaller lacks a Python 3.14 wheel at Phase 5/6, do not
-mix interpreters. Recreate `.venv` with `py -3.12 -m venv .venv`, reinstall, and record the
-change. Python 3.12.10 is installed and supported by both tools.
+**Decision:** the user selected the full Rust rewrite (design:
+[`docs/superpowers/specs/2026-12-16-rust-rewrite-design.md`](superpowers/specs/2026-12-16-rust-rewrite-design.md));
+do not mix interpreters or reintroduce a Python baseline. The detailed historical Phase 0
+environment setup is preserved in [`PHASE_0_REPORT.md`](PHASE_0_REPORT.md).
 
 ---
 
-## 3. Phase 1 — SQLite WAL layer, high-scale scanner, project boundary detector
+## 3. Phase R1 — SQLite WAL layer, high-scale scanner, project boundary detector
 
 ### 3.1 Deliverables
 
 - `migrations/001_init.sql` implementing the schema in
   [`ARCHITECTURE.md`](ARCHITECTURE.md#62-schema-migration-001_initsql).
-- `ifm/core/db.py`: connection factory, PRAGMAs, migrations, backup, unit-of-work helpers.
-- `ifm/core/fs_read.py`: `os.scandir`, `lstat`, reparse/cloud attribute detection, file ID,
-  volume serial, long-path helpers.
-- `ifm/core/scanner.py`: multi-root scan, batching, resume cursor, counters, error events.
-- `ifm/core/project_detector.py`: marker table, nested/monorepo handling, project statuses.
-- `ifm/core/models.py`, `config.py`.
+- `crates/ifm-store`: connection factory, PRAGMAs, migrations, backup, unit-of-work helpers.
+- `crates/ifm-platform`: read-only Win32 enumeration/lstat helpers, reparse/cloud attribute
+  detection, file ID, volume serial, long-path helpers.
+- `crates/ifm-engine` modules `scanner.rs`, `project_detector.rs`, `config.rs`.
+- `crates/ifm-core` domain models/types.
 - Minimal `ifm scan`, `ifm detect`, `ifm status`, `ifm doctor` CLI commands.
 - Synthetic fixtures for all project ecosystems and Windows edge cases.
 
@@ -203,16 +156,16 @@ the product target.
 
 ---
 
-## 4. Phase 2 — Dependency analyzers, risk scoring, synthetic test suite
+## 4. Phase R2 — Dependency analyzers, risk scoring, synthetic test suite
 
 ### 4.1 Deliverables
 
-- `ifm/core/adapters/base.py` with `DependencyAdapter`, `DependencyReport`,
-  `DependencyEdge`, `NotInspected`.
+- `crates/ifm-engine/src/adapters/base.rs` with `DependencyAdapter`,
+  `DependencyReport`, `DependencyEdge`, `NotInspected`.
 - Adapters: Python, Node, .NET, JVM, Rust, Go, config, Adobe, Blender, Resolve, media, unknown.
-- `ifm/core/dependency_analyzer.py`: adapter selection, aggregation, edge persistence,
-  unresolved/blind-spot reporting.
-- `ifm/core/planner.py` risk scoring functions (no plan yet).
+- `crates/ifm-engine/src/dependency_analyzer.rs`: adapter selection, aggregation, edge
+  persistence, unresolved/blind-spot reporting.
+- `crates/ifm-engine/src/planner.rs` risk scoring functions (no plan yet).
 - `ifm analyze` CLI command.
 - Adapter contract tests and opaque-format fixtures.
 
@@ -220,7 +173,7 @@ the product target.
 
 1. Implement the adapter protocol exactly as specified; no project code execution.
 2. Implement safe static parsers:
-   - Python `ast`, TOML `tomllib`, JSON, XML `xml.etree`, YAML `yaml.safe_load`,
+   - Python source parsing, TOML/JSON/XML/YAML parsing through approved Rust crates,
      regex fallback.
 3. Implement bounded binary header inspection for opaque formats (first 64 KiB).
 4. Implement path resolution, `resolved` flag, cycle/dangling detection.
@@ -255,20 +208,20 @@ the product target.
 | `test_blend_linked_library` | SF-12 | Project protected; target protected |
 | `test_dynamic_import_blind_spot` | SF-12 | Confidence < 0.60 or blind spot; protected |
 | `test_risk_hard_blockers` | P7 | Each blocker yields `BLOCKED` and never enters plan |
-| `test_no_project_code_execution` | Security | Monkeypatch `exec`/`importlib`/`subprocess`; assert unused |
+| `test_no_project_code_execution` | Security | Assert adapters/analyzers never spawn processes or execute project code |
 | `test_analysis_read_only` | SF-01 | Tree snapshot unchanged |
 
 ---
 
-## 5. Phase 3 — Rules-first classifier and optional Ollama adapter
+## 5. Phase R3 — Rules-first classifier and optional Ollama adapter
 
 ### 5.1 Deliverables
 
 - `rules/*.yaml` packs: safety, photos, screenshots/wallpapers, documents, media, archives,
   AI/ML, 3D/fonts/code.
-- `ifm/core/classifier.py`: rule loader, deterministic evaluation, confidence thresholds,
-  duplicate detection, review queue.
-- `ifm/core/ai.py`: localhost Ollama client, health check, prompt, schema validation, cache.
+- `crates/ifm-engine/src/classifier.rs`: rule loader, deterministic evaluation, confidence
+  thresholds, duplicate detection, review queue.
+- `crates/ifm-ai`: localhost-only Ollama client, health check, prompt, schema validation, cache.
 - `ifm classify`, `ifm review list`, `ifm review resolve`, `ifm models list|test` CLI commands.
 - Golden classification fixtures and a mock Ollama server.
 
@@ -276,8 +229,9 @@ the product target.
 
 1. Implement rule schema/loader and stable evaluation order.
 2. Implement safety overrides first.
-3. Implement image metadata (Pillow), OOXML/EPUB zip/XML, PDF optional, media `ffprobe`
-   optional, audio tags optional.
+3. Implement image metadata via a Rust image metadata crate/parser (dimensions, EXIF, frame
+   count), OOXML/EPUB zip/XML, PDF optional, media `ffprobe` optional (bundled or documented
+   path; `ffmpeg` is not on `PATH`), audio tags optional.
 4. Implement size-first duplicate detection with quick + full BLAKE2b-256.
 5. Implement Tier 2 queue and manual resolution (DB only).
 6. Implement Tier 3:
@@ -323,15 +277,17 @@ the product target.
 
 ---
 
-## 6. Phase 4 — Planner, write-ahead executor, `ifm` CLI, rollback recovery
+## 6. Phase R4 — Planner, write-ahead executor, `ifm` CLI, rollback recovery
 
 ### 6.1 Deliverables
 
-- `ifm/core/planner.py`: target layout, collisions, risk, immutable plan, plan hash, summary.
-- `ifm/core/fs_mutate.py`: guarded mutation primitives with `ExecutionToken`.
-- `ifm/core/executor.py`: preflight, write-ahead journal, same/cross-volume moves,
+- `crates/ifm-engine/src/planner.rs`: target layout, collisions, risk, immutable plan, plan
+  hash, summary.
+- `crates/ifm-platform/src/fs_mutate.rs`: guarded mutation primitives with private
+  `ExecutionToken`.
+- `crates/ifm-engine/src/executor.rs`: preflight, write-ahead journal, same/cross-volume moves,
   verification, progress, commit.
-- `ifm/core/rollback.py`: startup reconciliation, verify, rollback, partial states.
+- `crates/ifm-engine/src/rollback.rs`: startup reconciliation, verify, rollback, partial states.
 - Full CLI: `plan`, `preview`, `approve`, `apply`, `status`, `history`, `verify`, `rollback`,
   `export`.
 - Fault-injection test harness and crash-recovery suite.
@@ -341,7 +297,7 @@ the product target.
 1. Implement deterministic plan building and canonical `plan_hash`.
 2. Implement collision policy and unique suffix.
 3. Implement preflight for every hard blocker and disk space.
-4. Implement `ExecutionToken` guard; mutation only through `fs_mutate`.
+4. Implement `ExecutionToken` guard; mutation only through `ifm-platform::fs_mutate`.
 5. Implement same-volume no-replace rename.
 6. Implement cross-volume copy-temp-fsync-verify-rename-delete.
 7. Implement journal state transitions and audit events.
@@ -399,22 +355,22 @@ the product target.
 
 ---
 
-## 7. Phase 5 — Simple 7-section PySide6 UI
+## 7. Phase R5 — Simple 7-section Tauri v2 UI
 
 ### 7.1 Deliverables
 
-- `ifm-ui` entry point and `QApplication` bootstrap.
-- `QMainWindow` with left navigation and seven sections:
+- `crates/ifm-ui`: Tauri v2 app with plain HTML/CSS/JS (no frontend build step).
+- Left navigation and exactly seven sections:
   **Overview, File Inventory, Project Detection, Dependency Graph, Organization Plan,
   Execution History, Settings**.
-- Paginated table models, detail panes, dependency graph view, approval dialog, recovery
-  banner, settings form.
-- `QThreadPool` workers calling `ifm.core.service`; no direct FS mutation.
-- Offscreen UI smoke tests and a no-FS-write test.
+- Paginated/virtualized table views, detail panes, dependency graph view, approval dialog,
+  recovery banner, settings form.
+- Tauri commands/background Rust tasks calling `ifm-engine` services; no direct FS mutation.
+- Headless UI smoke tests and a no-FS-write test.
 
 ### 7.2 Tasks
 
-1. Install `PySide6==6.12.1` and `pytest-qt` in `.venv`.
+1. Add the Tauri v2 shell crate and WebView assets; no Node build pipeline required.
 2. Build the shell and navigation; exactly seven sections.
 3. Implement Overview cards, risk summary, free space, recovery banner.
 4. Implement Inventory table with SQL-backed filters/paging.
@@ -425,27 +381,27 @@ the product target.
 8. Implement Execution History with transaction/operation states, verify/rollback actions.
 9. Implement Settings with validation, AI test, DB backup, log path.
 10. Implement approval confirmation text and hash binding.
-11. Add UI tests with `QT_QPA_PLATFORM=offscreen`.
+11. Add headless UI tests (browser/WebView harness or DOM-level tests).
 12. Run the core safety suite again to prove the UI did not weaken it.
 
 ### 7.3 Exit criteria
 
 - Exactly seven sections; no IDE/terminal/editor.
-- UI performs zero filesystem mutations; only `executor`/`rollback` via core.
-- `ifm.ui` never imports `ifm.core.fs_mutate`.
+- UI performs zero filesystem mutations; only `executor`/`rollback` via `ifm-engine`.
+- `ifm-ui` never imports or calls mutation primitives.
 - Approval requires the confirmation dialog and displays the plan hash.
 - A `PARTIAL_ROLLBACK` seed shows the recovery banner and disables unsafe actions.
 - Inventory supports 100,000 rows with pagination; no full-table load.
 - Dependency graph caps nodes and remains responsive.
 - Keyboard navigation and high-DPI scaling work.
-- Offscreen smoke tests pass.
+- Headless smoke tests pass.
 
 ### 7.4 Verification tests
 
 | Test | Type | Assertion |
 |---|---|---|
 | `test_seven_sections` | UI smoke | Exactly seven section widgets |
-| `test_ui_no_mutation_import` | Static | `ifm.ui` does not import `fs_mutate` |
+| `test_ui_no_mutation_import` | Static | `ifm-ui` does not link/import/call mutation primitives |
 | `test_approval_requires_dialog` | UI | Approve button alone does nothing |
 | `test_approval_shows_hash` | UI | Dialog contains plan hash and warning |
 | `test_recovery_banner` | UI | `PARTIAL_ROLLBACK` seed shows banner |
@@ -453,38 +409,39 @@ the product target.
 | `test_dependency_graph_cap` | UI | > 2,000 nodes -> table fallback |
 | `test_ui_read_only` | SF-01 | Tree snapshot unchanged while browsing |
 | `test_settings_validation` | UI | Invalid target/root rejected |
-| `test_offscreen_launch` | UI | App starts under `QT_QPA_PLATFORM=offscreen` |
+| `test_headless_launch` | UI | App shell loads in headless test harness |
 
 ---
 
-## 8. Phase 6 — PyInstaller packaging and end-to-end verification
+## 8. Phase R6 — Rust release packaging and end-to-end verification
 
 ### 8.1 Deliverables
 
-- `packaging/ifm.spec` with two executables: `ifm.exe` (console) and `ifm-ui.exe`
-  (windowed), one-folder mode.
+- `cargo build --release` output for `ifm.exe` (console) and a Tauri v2 NSIS installer
+  producing windowed `ifm-ui.exe`.
 - `packaging/build.ps1` reproducible build script.
-- Bundled `rules/`, `migrations/`, Qt plugins, icon, notices.
+- Bundled `rules/`, `migrations/`, Tauri/WebView assets, icon, notices.
 - Clean-VM test checklist and result record.
 - Release notes with known limitations.
 
 ### 8.2 Tasks
 
-1. Install `pyinstaller==6.22.3`.
-2. Write the spec; include data files and hidden imports.
-3. Build one-folder; verify both executables.
+1. Configure release profile and Tauri v2 NSIS packaging.
+2. Bundle data files; confirm `ifm.exe` and `ifm-ui.exe` build from a clean checkout.
+3. Build both targets; verify both executables.
 4. Test on a clean Windows 11 VM or Windows Sandbox (Hyper-V is available).
 5. Run `ifm.exe doctor` and a synthetic E2E from the packaged CLI.
 6. Launch `ifm-ui.exe`; verify seven sections and approval flow.
 7. Verify DB/log/config paths; confirm nothing is written to the install directory.
 8. Confirm no console window for `ifm-ui.exe`; confirm CLI stdout/stderr behavior.
-9. Record binary sizes, startup time, and any missing-plugin fixes.
+9. Record binary sizes, startup time, and any missing-runtime/resource fixes.
 
 ### 8.3 Exit criteria
 
-- `ifm.exe` and `ifm-ui.exe` run on a clean Windows 11 x64 VM with no Python installed.
+- `ifm.exe` and `ifm-ui.exe` run on a clean Windows 11 x64 VM with no Python or Rust
+  toolchain installed.
 - Both use `%LOCALAPPDATA%`/`%APPDATA%` correctly.
-- No missing Qt platform plugin or DLL errors.
+- No missing WebView2/Tauri resource or DLL errors.
 - `ifm doctor` is green.
 - Packaged E2E: scan -> detect -> analyze -> classify -> plan -> preview -> approve ->
   execute -> verify -> rollback on a synthetic tree.
@@ -496,26 +453,26 @@ the product target.
 | Test | Type | Assertion |
 |---|---|---|
 | `test_build_outputs` | Build | Both executables exist; expected data files bundled |
-| `test_clean_vm_cli` | E2E | `ifm doctor`, scan, plan work without Python |
+| `test_clean_vm_cli` | E2E | `ifm doctor`, scan, plan work without dev toolchain |
 | `test_clean_vm_ui` | E2E | UI launches; seven sections |
 | `test_packaged_e2e` | E2E | Full workflow + rollback |
 | `test_no_install_dir_writes` | FS audit | No DB/log/config in install dir |
-| `test_qt_plugins` | Runtime | Platform plugin loads; no missing DLL dialog |
+| `test_tauri_resources` | Runtime | Tauri/WebView resources load; no missing DLL dialog |
 | `test_console_behavior` | Runtime | CLI has console; UI does not |
 | `test_rollback_packaged` | E2E | Restores original tree |
 
 ### 8.5 Packaging notes
 
-- Prefer one-folder over one-file for v1; it is easier to diagnose Qt plugins and avoids
-  per-launch extraction.
+- Bundle the Rust executables and Tauri/WebView assets; no Python runtime is required.
 - Do not bundle Ollama, models, or ffmpeg binaries unless licensing and size are explicitly
-  approved. Use `static_ffmpeg` or a documented optional path.
+  approved. Use a documented optional path (for example a bundled `ffprobe` binary or
+  `static-ffmpeg`-style package) rather than assuming `ffmpeg` is on `PATH`.
 - Do not code-sign in v1 unless a certificate is provided. Record SmartScreen behavior.
 - Keep a `packaging/README` with the exact build command and tested Windows build number.
 
 ---
 
-## 9. Decisions required before Phase 1 coding
+## 9. Decisions required before R1 coding
 
 These are the only open choices that block implementation. Until confirmed, the documented
 defaults apply, but they must be acknowledged because they affect real user files.
@@ -529,12 +486,15 @@ defaults apply, but they must be acknowledged because they affect real user file
 | 5 | **AI default** — enable Tier 3? | Disabled; `--ai` per-run opt-in; `qwen3.5:9b` localhost only | Privacy, GPU load, and model quality. Current Ollama API is stopped. |
 | 6 | **AI data scope** — may `ifm` send extracted text or downscaled images? | `send_text=false`, `send_images=false`, `send_full_paths=false` | Even localhost processing can expose sensitive content. |
 | 7 | **Date subfolders** — should photos/videos use `YYYY/` subfolders? | No date subfolders by default; `{Category}/{Subcategory}/{filename}` | Changes the target layout and plan hash. |
-| 8 | **Python version** — 3.14.2 or 3.12.10? | 3.14.2, with 3.12.10 fallback | Affects the entire `.venv`, packaging, and syntax. |
-| 9 | **License** — proprietary or open source? | Not selected | Needed before public release; does not block Phase 1 code. |
+| 8 | **Rust toolchain** — edition/MSRV? | Installed `rustc`/`cargo` 1.94.0; edition 2024; MSRV 1.85; approved in the Rust rewrite design | Affects workspace lints, dependencies, and packaging. |
+| 9 | **License** — proprietary or open source? | Not selected | Needed before public release; does not block R1 code. |
 | 10 | **Removable destination** — allow moves to D: if it is external? | Allowed only with stable volume identity and free-space check; user confirmation | A disconnected external drive mid-move must abort, not lose data. |
+| 11 | **App-data file I/O boundary** — where may config/log/state/backup writes live? | Route through small `ifm-platform`/`ifm-store` helpers with scoped allowances; `clippy.toml` stays strict for `ifm-engine` | The design says `ifm-platform` owns raw filesystem access, while `ifm-store` and config handling need app-data writes; CI boundary depends on it. |
+| 12 | **Skip vs hold semantics** — are shortcuts/hidden/system/unfinished/in-use items omitted at scan or inventoried as `PROTECTED`/`REVIEW`/`LOCKED`? | Inventory them; never open content during scan; run in-use/Zone.Identifier probes later and hold with explicit `R-*` rule IDs | Baseline P4-R4 requires every inventoried descendant including hidden files to be a `PROJECT_MEMBER`; P2-R4 forbids opening content during scan; taxonomy needs rule IDs for new holds. |
+| 13 | **Collision naming authority** — organize-for-me `name (1).ext` candidates vs baseline `name__ifm-<first8 sha>.ext`? | Planner/plan_hash uses deterministic `name__ifm-<hash>.ext`; executor may use `name (1).ext` only as race fallback if SF-07 tests pin it | Affects planner contract, plan hash stability, SF-07 collision tests, and executor retry policy. |
 
 If the user does not answer, proceed with the defaults above but record the assumption in the
-Phase 1 kickoff note. Do not silently broaden scope.
+R1 kickoff note. Do not silently broaden scope.
 
 ---
 
@@ -544,15 +504,15 @@ Every phase must pass all of these before the next begins:
 
 | Gate | Requirement |
 |---|---|
-| `ruff check` | No lint errors on touched modules |
-| `mypy` | No new type errors on touched modules |
-| `pytest` | Full suite green in `.venv` |
+| `cargo fmt --all -- --check` | Formatting clean on touched crates |
+| `cargo clippy --workspace --all-targets -- -D warnings` | No lint errors on touched crates |
+| `cargo test --workspace` | Full suite green |
 | SF coverage | Every SF rule affected by the phase has a named test |
 | Read-only check | Analysis phases leave source trees unchanged |
 | Fault injection | Executor/rollback changes pass crash tests |
 | Docs | Commands, schema, states, categories, config keys updated |
-| No real data | Tests use `tmp_path`; no user files touched |
-| Dependency review | New dependency justified and locked |
+| No real data | Tests use synthetic `CARGO_TARGET_TMPDIR` fixtures; no user files touched |
+| Dependency review | New dependency justified and locked in `Cargo.lock` |
 
 ### 10.1 Safety rule coverage by phase
 
@@ -593,7 +553,7 @@ Every phase must pass all of these before the next begins:
 | AI hallucination | Medium | Misclassification | Tier 1 authority; AI advisory; review queue; validation |
 | Model too large for VRAM | Low | Slow/OOM | 9B default on 12 GB; 4B fallback; one model at a time |
 | UI approval fatigue | Medium | Unsafe approval | Seven sections, diff, risk summary, plan hash, explicit warning |
-| Test suite touches real files | Low | Data loss | `tmp_path` only; snapshot checks; forbidden real roots |
+| Test suite touches real files | Low | Data loss | synthetic cargo target temp dirs only; snapshot checks; forbidden real roots |
 | Plan drift after approval | Low | Wrong moves executed | Immutable plan + `plan_hash` re-check |
 
 ---
@@ -603,7 +563,7 @@ Every phase must pass all of these before the next begins:
 The project is not "done" until:
 
 1. A clean Windows 11 x64 machine runs the packaged UI and CLI.
-2. The 11-phase workflow is implemented end-to-end.
+2. The full workflow (R1-R6) is implemented end-to-end.
 3. All 17 safety rules have passing named tests.
 4. A synthetic tree with projects, dependencies, opaque formats, duplicates, junctions,
    cloud placeholders, locked files, and long paths is handled conservatively.

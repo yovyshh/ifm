@@ -1,8 +1,10 @@
 # Intelligent File Manager (`ifm`)
 
-**Status:** Phase 0 complete (`ifm doctor` CLI + `.venv` + test/lint/type gates green). Phase 1 ready to implement.  
+**Status:** Phase R0 complete (Rust workspace + safety lints + read-only `ifm doctor` CLI; see
+[`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md)). Phase R1 (SQLite WAL store, scanner,
+project detector) is next.  
 **Target platform:** Windows 11 x64 (local-first, single-user)  
-**Implementation language:** Python 3.14.2 (fallback: Python 3.12.10)
+**Implementation language:** Rust (edition 2024, MSRV 1.85)
 
 `ifm` is a dependency-aware, non-destructive file organization system. It scans a Windows
 machine, identifies development / creative / AI-ML / media projects and installed software
@@ -97,11 +99,11 @@ These are product guarantees, not aspirations. Each maps to a testable rule in
 ```mermaid
 flowchart TB
     subgraph Clients
-        CLI["ifm CLI<br/>headless + scriptable"]
-        UI["PySide6 UI<br/>7 fixed sections"]
+        CLI["ifm CLI<br/>thin clap binary"]
+        UI["Tauri v2 UI<br/>7 fixed sections (R5)"]
     end
 
-    subgraph Engine["Headless Core Engine"]
+    subgraph Engine["Headless Core Engine (ifm-engine)"]
         SCAN["scanner"]
         DET["project_detector"]
         DEP["dependency_analyzer<br/>+ adapters"]
@@ -109,46 +111,34 @@ flowchart TB
         PLAN["planner<br/>+ risk scorer"]
         EXEC["executor<br/>write-ahead"]
         RB["rollback<br/>recovery"]
-        DB[("SQLite WAL<br/>inventory, edges, journal")]
+        STORE["ifm-store<br/>SQLite WAL"]
     end
 
-    CLI --> SCAN
-    CLI --> DET
-    CLI --> DEP
-    CLI --> CLS
-    CLI --> PLAN
-    CLI --> EXEC
-    CLI --> RB
-    UI --> SCAN
-    UI --> DET
-    UI --> DEP
-    UI --> CLS
-    UI --> PLAN
-    UI --> EXEC
-    UI --> RB
-
-    SCAN --> DB
-    DET --> DB
-    DEP --> DB
-    CLS --> DB
-    PLAN --> DB
-    EXEC --> DB
-    RB --> DB
+    CLI --> Engine
+    UI --> Engine
+    Engine --> STORE
+    Engine --> CORE["ifm-core<br/>pure logic"]
+    Engine --> PLAT["ifm-platform<br/>Win32 + filesystem"]
+    Engine --> AI["ifm-ai<br/>localhost Ollama"]
 ```
 
 **Design references:** `tfeldmann/organize` for deterministic rule pipelines; `pydeps`,
-`tach`, and `dependency-cruiser` for static dependency and boundary analysis. `ifm` does not
-fork those projects; it adopts their best ideas inside a Windows-specific safety model.
+`tach`, and `dependency-cruiser` for static dependency and boundary analysis; and
+`TR4IS/organize-for-me` for write-ahead move receipts, no-replace renames, and guarded
+folders. `ifm` does not fork those projects; it adopts their best ideas inside a
+Windows-specific safety model.
 
 | Layer | Responsibility | Must not |
 |---|---|---|
-| Core engine | Scan, detect, analyze, classify, plan, execute, roll back | Import CLI or UI code |
-| Thin CLI (`ifm`) | Scriptable access to every core operation; JSON output | Reimplement business logic |
-| 7-section UI | Review, approve, monitor, configure | Touch the filesystem directly or become an IDE |
-| Adapters | Parse ecosystem-specific dependency evidence | Execute project code or guess silently |
-| SQLite | Durable inventory, edges, cache, plan, journal, audit | Be bypassed by ad-hoc JSON state files |
+| `ifm-core` | Pure domain models, rule logic, safety classification helpers | Perform I/O, use `unsafe`, or import higher crates |
+| `ifm-store` | SQLite WAL connection, migrations, repository queries | Modify user files or open DBs outside the store layer |
+| `ifm-platform` | Win32 APIs, reparse attributes, filesystem primitives, system probes | Contain business logic or be imported by pure crates |
+| `ifm-ai` | Optional localhost-only Ollama client | Contact any non-loopback endpoint or override safety rules |
+| `ifm-engine` | Scan, detect, analyze, classify, plan, execute, roll back | Import CLI or UI code |
+| `ifm-cli` (`ifm`) | Scriptable access to every engine operation; JSON output | Reimplement business logic |
+| `ifm-ui` (Tauri v2, R5) | Review, approve, monitor, configure in 7 fixed sections | Touch the filesystem directly or become an IDE |
 
-The full module boundaries, adapter contract, schema, CLI map, and UI layout are in
+The full crate boundaries, adapter contract, schema, CLI map, and UI layout are in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Visual diagrams are available in
 [`docs/diagrams/`](docs/diagrams/):
 
@@ -158,32 +148,35 @@ The full module boundaries, adapter contract, schema, CLI map, and UI layout are
 
 ---
 
-## 4.1 Quickstart (Phase 0)
+## 4.1 Quickstart (R0)
 
 ```powershell
-py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-core.txt -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pip install --no-deps -e .
+# Build, test, lint from the workspace root
+cargo build --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 
-# Verify environment & quality gates
-.\.venv\Scripts\python.exe -m ifm doctor --json
-.\.venv\Scripts\python.exe -m ruff check src tests
-.\.venv\Scripts\python.exe -m mypy src tests
-.\.venv\Scripts\python.exe -m pytest -q --tb=short
+# Read-only environment diagnostics
+cargo run -p ifm-cli -- doctor
+cargo run -p ifm-cli -- doctor --json
 ```
+
+If `cargo` is not on `PATH`, use its full path:
+`& "$env:USERPROFILE\.cargo\bin\cargo.exe" <command>`.
 
 ---
 
 ## 5. Actual local environment baseline
 
 This project moved from the old laptop described in `chat_history.md`. The values below were
-measured on the current machine on **2026-12-06**. Old laptop specs must not be reused.
+measured on the current machine on **2026-12-06**; the Rust toolchain baseline was verified on
+**2026-12-16**. Old laptop specs must not be reused.
 
 | Item | Measured value |
 |---|---|
-| Workspace | `C:\Users\Windows 11 Pro\Videos\Projects\FILEMANAGER` |
-| OS | Windows 11 Pro, version 10.0.26300, 64-bit |
+| Workspace | `C:\Users\Windows 11 Pro\Videos\05 Code & Dev\Projects\FILEMANAGER` |
+| OS | Windows 11 Pro, version 10.0.26300 (reported by RtlGetVersion), 64-bit |
 | CPU | AMD Ryzen 7 9700X, 8 cores / 16 logical processors |
 | RAM | 16 GB total (15.38 GiB reported; 5.64 GiB free during inspection) |
 | GPU | NVIDIA GeForce RTX 5070, **12,227 MiB VRAM** (12 GB), driver 610.88 |
@@ -191,46 +184,49 @@ measured on the current machine on **2026-12-06**. Old laptop specs must not be 
 | Disk D: | 1,397 GB HDD (WD Elements 2621, likely external), 638.2 GB free |
 | Long paths | `LongPathsEnabled = 1` (confirmed) |
 | Virtualization | Hypervisor present (VBS/Hyper-V; useful for clean-VM packaging tests) |
-| Default Python | 3.14.2 at `C:\Users\Windows 11 Pro\AppData\Local\Python\pythoncore-3.14-64\python.exe` |
-| Other Python | 3.12.10 and 3.11.9 available via `py` |
-| pip | 26.1.2 |
-| SQLite | 3.50.4 (bundled with Python 3.14.2) |
-| Installed Python packages (relevant) | Pillow 12.0.0, networkx 3.6.1, httpx 0.28.1, pywin32 311, PyYAML 6.0.3, numpy, pandas, PyQt6 6.11.0 |
-| Not installed in the default interpreter | PySide6, pytest, PyInstaller, watchdog |
+| Rust toolchain | `rustc`/`cargo` 1.94.0 at `C:\Users\Windows 11 Pro\.cargo\bin\`; project MSRV 1.85, edition 2024 |
+| SQLite | bundled via `rusqlite` 0.37 (SQLite 3.50.2) |
+| Rust dependencies (R0) | `rusqlite` (bundled), `windows-sys` 0.61, `serde`/`serde_json`, `clap` 4 (derive) — pinned in `Cargo.lock` |
 | Ollama | Client 0.40.21 installed; **service/API currently not running**; `qwen3.5:9b` already pulled (5.24 GB model + 0.86 GB projector) |
-| Other tooling | git 2.52.0, Node v24.13.0, ripgrep; `ffmpeg` and `7z` CLIs are absent (Python `static_ffmpeg` is present) |
+| Other tooling | git 2.52.0, Node v24.13.0, ripgrep; `ffmpeg` and `7z` CLIs are absent |
 
 **Important correction:** WMI's `Win32_VideoController.AdapterRAM` reports 4 GB because the
 field is a 32-bit value. `nvidia-smi` reports the real 12,227 MiB. Model recommendations must
 use 12 GB VRAM, not 4 GB.
 
-Python **3.14.2** is selected for the project `.venv` because PySide6 6.12.1 and PyInstaller
-6.22.3 publish compatible wheels. If Phase 0 finds a missing native wheel, fall back to
-Python 3.12.10 rather than mixing interpreters or using the global environment.
+The Python baseline (`.venv`, `pyproject.toml`, `requirements*.txt`, `src/ifm/`) was removed
+at the end of R0. No Python runtime is required to build, test, or run `ifm`.
 
 ---
 
-## 6. Planned repository layout
-
-The implementation will use a `src` layout and keep the core headless:
+## 6. Repository layout (Rust workspace)
 
 ```text
 FILEMANAGER/
 ├── README.md
 ├── AGENTS.md
+├── Cargo.toml
+├── Cargo.lock
+├── clippy.toml
 ├── chat_history.md
 ├── docs/
 │   ├── SPECIFICATION.md
 │   ├── ARCHITECTURE.md
 │   ├── CLASSIFICATION_AND_AI.md
 │   ├── ROADMAP.md
-│   ├── PHASE_0_REPORT.md
+│   ├── PHASE_0_REPORT.md        # superseded historical Python baseline
+│   ├── PHASE_R0_REPORT.md
+│   ├── superpowers/
 │   └── diagrams/
-├── pyproject.toml
-├── requirements-core.txt
-├── requirements-dev.txt
-├── requirements-ui.txt
-├── requirements.lock
+├── crates/
+│   ├── ifm-core/                # pure domain logic, zero deps, no I/O
+│   ├── ifm-store/               # SQLite WAL, migrations, repositories
+│   ├── ifm-platform/            # only crate with unsafe/Win32/filesystem primitives
+│   ├── ifm-ai/                  # localhost-only Ollama client
+│   ├── ifm-engine/              # service, scanner, detector, adapters, classifier,
+│   │                            # planner, executor, rollback, recovery, doctor
+│   ├── ifm-cli/                 # thin `ifm` binary (clap)
+│   └── ifm-ui/                  # Tauri v2 7-section UI (R5)
 ├── migrations/
 │   └── 001_init.sql
 ├── rules/
@@ -238,38 +234,7 @@ FILEMANAGER/
 │   ├── 10_photos.yaml
 │   ├── 20_documents.yaml
 │   └── 30_media.yaml
-├── src/
-│   └── ifm/
-│       ├── cli/
-│       ├── core/
-│       │   ├── adapters/
-│       │   ├── service.py
-│       │   ├── config.py
-│       │   ├── models.py
-│       │   ├── db.py
-│       │   ├── scanner.py
-│       │   ├── project_detector.py
-│       │   ├── dependency_analyzer.py
-│       │   ├── classifier.py
-│       │   ├── planner.py
-│       │   ├── executor.py
-│       │   ├── rollback.py
-│       │   ├── ai.py
-│       │   ├── fs_read.py
-│       │   └── fs_mutate.py
-│       └── ui/
-├── tests/
-│   ├── fixtures/
-│   ├── test_scanner.py
-│   ├── test_project_detector.py
-│   ├── test_dependency_adapters.py
-│   ├── test_classifier.py
-│   ├── test_planner.py
-│   ├── test_executor.py
-│   └── test_rollback.py
-└── packaging/
-    ├── ifm.spec
-    └── build.ps1
+└── packaging/                   # R6 release packaging
 ```
 
 ---
@@ -280,10 +245,13 @@ FILEMANAGER/
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Engineering rules, AI-agent guardrails, safety invariants, build order, and definition of done. Read before changing code. |
 | [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) | Functional and non-functional specification: 11-phase workflow, 17 testable safety rules, ecosystems, Windows edge cases. |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module boundaries, dependency adapter contract, SQLite WAL schema, transaction state machine, CLI command map, 7-section UI. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Crate boundaries, dependency adapter contract, SQLite WAL schema, transaction state machine, CLI command map, 7-section UI. |
 | [`docs/CLASSIFICATION_AND_AI.md`](docs/CLASSIFICATION_AND_AI.md) | Rules-first 3-tier classifier, duplicate detection, `Needs Manual Review` queue, optional Ollama integration, model tiers for this machine. |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phase 0-6 milestones, exit criteria, verification tests, and quality gates. |
-| [`docs/PHASE_0_REPORT.md`](docs/PHASE_0_REPORT.md) | Progress report and verified Phase 0 test/lint/type-check results. |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phase R0-R6 milestones, exit criteria, verification tests, and quality gates. |
+| [`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md) | Verified R0 Rust workspace, lint, test, and `ifm doctor` results. |
+| [`docs/PHASE_0_REPORT.md`](docs/PHASE_0_REPORT.md) | Historical Phase 0 Python baseline report (superseded by R0). |
+| [`docs/superpowers/specs/2026-12-16-rust-rewrite-design.md`](docs/superpowers/specs/2026-12-16-rust-rewrite-design.md) | Approved Rust rewrite design. |
+| [`docs/superpowers/plans/2026-12-16-r0-rust-workspace-doctor.md`](docs/superpowers/plans/2026-12-16-r0-rust-workspace-doctor.md) | R0 implementation plan. |
 | [`chat_history.md`](chat_history.md) | Original research log. Historical context only; current environment values override it. |
 
 ---
@@ -292,15 +260,15 @@ FILEMANAGER/
 
 ```mermaid
 flowchart LR
-    A["Phase 0<br/>Environment + .venv"] --> B["Phase 1<br/>SQLite + Scanner + Detector"]
-    B --> C["Phase 2<br/>Dependencies + Risk + Tests"]
-    C --> D["Phase 3<br/>Classifier + Ollama"]
-    D --> E["Phase 4<br/>Planner + Executor + CLI + Rollback"]
-    E --> F["Phase 5<br/>7-Section PySide6 UI"]
-    F --> G["Phase 6<br/>PyInstaller + E2E"]
+    A["R0<br/>Rust Workspace + Lints + Doctor"] --> B["R1<br/>SQLite + Scanner + Detector"]
+    B --> C["R2<br/>Dependencies + Risk + Tests"]
+    C --> D["R3<br/>Classifier + Ollama"]
+    D --> E["R4<br/>Planner + Executor + CLI + Rollback"]
+    E --> F["R5<br/>7-Section Tauri v2 UI"]
+    F --> G["R6<br/>Release Packaging + E2E"]
 ```
 
-The CLI and synthetic `pytest` suite are **not** deferred until after the UI. They are the
+The CLI and synthetic `cargo test` suite are **not** deferred until after the UI. They are the
 primary interface and the safety test harness. The UI is built only after the core is proven
 headless.
 
@@ -326,5 +294,5 @@ be explicit and audited.
 | Config | `%APPDATA%\ifm\config.toml` |
 | Logs | `%LOCALAPPDATA%\ifm\logs\` |
 
-Open decisions that must be confirmed before Phase 1 coding are listed at the end of
+Open decisions that must be confirmed before R1 coding are listed at the end of
 [`docs/ROADMAP.md`](docs/ROADMAP.md#9-decisions-required-before-phase-1-coding).

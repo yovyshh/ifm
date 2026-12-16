@@ -9,8 +9,9 @@
 
 ## 1. Architectural principles
 
-1. **Headless core, thin clients.** All behavior lives in `ifm.core`. The CLI and PySide6 UI
-   are adapters over a small service facade.
+1. **Headless core, thin clients.** All behavior lives in `ifm-engine` (with pure domain
+   types and rules in `ifm-core`). The CLI (`ifm-cli`) and Tauri v2 UI (`ifm-ui`, R5) are
+   adapters over a small service facade.
 2. **Deterministic pipelines over agentic behavior.** The classification and planning stages
    follow `organize`-style ordered rules: explicit inputs, filters, and actions, with a stable
    rule ID and explanation.
@@ -22,8 +23,9 @@
 5. **One durable source of truth.** SQLite in WAL mode holds inventory, hashes, edges,
    classifications, plans, transactions, and audit. No JSON state sidecars.
 6. **Fail closed.** Unknown, opaque, low-confidence, or partially inspected means protect.
-7. **Boring, inspectable technology.** Python stdlib, explicit SQL, `sqlite3`, `os.scandir`,
-   Win32 APIs where required. No ORM, no plugin runtime, no hidden background service.
+7. **Boring, inspectable technology.** Rust (edition 2024, MSRV 1.85), explicit SQL,
+   `rusqlite`, `std::fs`/Win32 APIs in `ifm-platform` where required. No ORM, no plugin
+   runtime, no hidden background service.
 8. **The UI is a review surface.** Seven fixed sections; no IDE features, no terminal, no
    direct filesystem mutation.
 
@@ -45,8 +47,8 @@ journal. `ifm` deliberately separates:
 flowchart TB
     User["User"]
     CLI["ifm CLI<br/>scriptable / headless"]
-    UI["ifm-ui<br/>PySide6 7 sections"]
-    Core["Headless Core Engine<br/>ifm.core"]
+    UI["ifm-ui<br/>Tauri v2, 7 sections (R5)"]
+    Core["Headless Core Engine<br/>ifm-engine"]
     DB[("SQLite WAL<br/>%LOCALAPPDATA%\\ifm\\ifm.db")]
     FS[("Windows filesystem<br/>local NTFS volumes")]
     Ollama["Optional Ollama<br/>127.0.0.1:11434"]
@@ -64,129 +66,120 @@ flowchart TB
 
 | Layer | Components | Owns | Must not |
 |---|---|---|---|
-| Interface | `ifm.cli`, `ifm.ui` | Argument parsing, rendering, approval dialogs, progress | Business logic, SQL, filesystem mutation |
-| Service facade | `ifm.core.service` | Workflow orchestration, transactions, DTOs | UI widgets, CLI formatting |
-| Domain engine | `scanner`, `project_detector`, `dependency_analyzer`, `classifier`, `planner` | Analysis, rules, plans | Filesystem mutation |
-| Mutation engine | `executor`, `rollback`, `fs_mutate` | Preflight, journaled moves, verification, recovery | Classification/planning policy |
-| Persistence | `db` | Schema, connections, queries, migrations, WAL | Business decisions |
-| Adapters | `ifm.core.adapters.*` | Static dependency evidence | Execution, network, mutation |
-| Optional AI | `ifm.core.ai` | Localhost Ollama calls, cache | Authority over safety, mutation |
+| Interface | `ifm-cli`, `ifm-ui` | Argument parsing, rendering, approval dialogs, progress | Business logic, SQL, filesystem mutation |
+| Service facade | `ifm-engine::service` | Workflow orchestration, transactions, DTOs | UI widgets, CLI formatting |
+| Domain engine | `ifm-engine::{scanner, project_detector, dependency_analyzer, classifier, planner}` | Analysis, rules, plans | Filesystem mutation |
+| Mutation engine | `ifm-engine::{executor, rollback}` + `ifm-platform` mutators | Preflight, journaled moves, verification, recovery | Classification/planning policy |
+| Persistence | `ifm-store` | Schema, connections, queries, migrations, WAL | Business decisions |
+| Adapters | `ifm-engine::adapters::*` | Static dependency evidence | Execution, network, mutation |
+| Optional AI | `ifm-ai` | Localhost Ollama calls, cache | Authority over safety, mutation |
 
 ---
 
 ## 3. Module map and boundaries
 
 ```text
-src/ifm/
-├── __main__.py                 # python -m ifm -> cli.main
-├── cli/
-│   ├── main.py                 # argparse/typer entry, global flags
-│   ├── commands_scan.py
-│   ├── commands_plan.py
-│   ├── commands_execute.py
-│   └── render.py               # text/JSON rendering only
-├── core/
-│   ├── service.py              # facade used by CLI/UI
-│   ├── config.py               # TOML load/validate/policy_hash
-│   ├── models.py               # dataclasses, enums, DTOs
-│   ├── db.py                   # connections, migrations, queries
-│   ├── fs_read.py              # read-only filesystem helpers
-│   ├── fs_mutate.py            # guarded mutation primitives
-│   ├── scanner.py
-│   ├── project_detector.py
-│   ├── dependency_analyzer.py
-│   ├── classifier.py
-│   ├── planner.py              # includes risk scoring
-│   ├── executor.py
-│   ├── rollback.py
-│   ├── ai.py                   # optional Ollama adapter
-│   └── adapters/
-│       ├── base.py             # DependencyAdapter protocol, report types
-│       ├── python_adapter.py
-│       ├── node_adapter.py
-│       ├── dotnet_adapter.py
-│       ├── jvm_adapter.py
-│       ├── rust_adapter.py
-│       ├── go_adapter.py
-│       ├── config_adapter.py   # JSON/YAML/TOML/XML path references
-│       ├── adobe_adapter.py
-│       ├── blender_adapter.py
-│       ├── resolve_adapter.py
-│       ├── media_adapter.py
-│       └── unknown_adapter.py
-└── ui/
-    ├── app.py                  # QApplication bootstrap
-    ├── main_window.py          # 7-section shell
-    ├── models/                 # paginated QAbstractTableModel classes
-    ├── views/                  # one view per section
-    ├── workers.py              # QThreadPool workers calling ifm.core.service
-    └── resources/
+crates/
+├── ifm-core/
+│   └── src/                    # pure domain models, enums, rules, config types (no I/O, no unsafe)
+├── ifm-store/
+│   └── src/                    # SQLite WAL connections, migrations, repositories
+├── ifm-platform/
+│   └── src/                    # Win32 APIs, read-only FS helpers, guarded mutation primitives, disk/system probes
+├── ifm-ai/
+│   └── src/                    # localhost-only Ollama client
+├── ifm-engine/
+│   └── src/
+│       ├── service.rs          # facade used by CLI/UI
+│       ├── config.rs           # TOML load/validate/policy_hash
+│       ├── scanner.rs
+│       ├── project_detector.rs
+│       ├── dependency_analyzer.rs
+│       ├── classifier.rs
+│       ├── planner.rs          # includes risk scoring
+│       ├── executor.rs
+│       ├── rollback.rs
+│       ├── doctor.rs           # R0 read-only diagnostics
+│       └── adapters/
+│           ├── mod.rs          # DependencyAdapter trait, report types, static registry
+│           ├── python_adapter.rs
+│           ├── node_adapter.rs
+│           ├── dotnet_adapter.rs
+│           ├── jvm_adapter.rs
+│           ├── rust_adapter.rs
+│           ├── go_adapter.rs
+│           ├── config_adapter.rs
+│           ├── adobe_adapter.rs
+│           ├── blender_adapter.rs
+│           ├── resolve_adapter.rs
+│           ├── media_adapter.rs
+│           └── unknown_adapter.rs
+├── ifm-cli/
+│   ├── src/main.rs             # clap `ifm` binary, global flags, text/JSON rendering
+│   └── tests/
+└── ifm-ui/                     # R5: Tauri v2 app (plain HTML/CSS/JS), 7 sections
+    ├── src-tauri/
+    └── ui/
 ```
 
 ### 3.1 Allowed imports
 
 ```mermaid
 flowchart LR
-    CLI["ifm.cli"] --> SVC["ifm.core.service"]
-    UI["ifm.ui"] --> SVC
-    SVC --> SCAN["scanner"]
-    SVC --> DET["project_detector"]
-    SVC --> DEP["dependency_analyzer"]
-    SVC --> CLS["classifier"]
-    SVC --> PLAN["planner"]
-    SVC --> EXEC["executor"]
-    SVC --> RB["rollback"]
-    SCAN --> DB["db"]
-    DET --> DB
-    DEP --> DB
-    CLS --> DB
-    PLAN --> DB
-    EXEC --> DB
-    RB --> DB
-    EXEC --> FSM["fs_mutate"]
-    RB --> FSM
-    SCAN --> FSR["fs_read"]
-    DET --> FSR
+    CLI["ifm-cli"] --> ENG["ifm-engine"]
+    UI["ifm-ui"] --> ENG
+    ENG --> CORE["ifm-core"]
+    ENG --> STORE["ifm-store"]
+    ENG --> PLAT["ifm-platform"]
+    ENG --> AI["ifm-ai"]
+    STORE --> CORE
+    PLAT --> CORE
+    AI --> CORE
 ```
 
 Hard rules:
 
-- `ifm.core` never imports `ifm.cli` or `ifm.ui`.
-- Only `executor.py` and `rollback.py` import `fs_mutate`.
-- `fs_mutate` functions require an `ExecutionToken`:
-  ```python
-  @dataclass(frozen=True, slots=True)
-  class ExecutionToken:
-      tx_id: str
-      plan_hash: str
-      issued_by: Literal["executor", "rollback"]
-      _private: object = field(repr=False, compare=False)
+- Lower crates never import upward: `ifm-core` imports no other ifm crate; `ifm-store`,
+  `ifm-platform`, `ifm-ai` import only `ifm-core`; `ifm-engine` imports all lower crates;
+  `ifm-cli`/`ifm-ui` import only `ifm-engine` (and shared DTO/contract types where needed).
+- Only the executor and rollback modules may call mutating `ifm-platform` functions.
+- Mutation functions require an `ExecutionToken` whose fields are private to
+  `ifm-engine::executor` and `ifm-engine::rollback`:
+  ```rust
+  pub struct ExecutionToken {
+      tx_id: String,
+      plan_hash: String,
+      issued_by: IssuedBy,
+      _private: (),
+  }
   ```
-  The token is constructed only inside `executor`/`rollback`; mutators assert its provenance.
-- `db.py` is the only module that calls `sqlite3.connect`.
-- `adapters` may read files through `fs_read` but may not write, hash large binaries
-  unnecessarily, or open network connections.
-- `ai.py` may import `httpx`; no other core module may make network calls.
-- UI models read via `service` query methods; UI never opens a writable DB connection.
+  The token is constructed only inside `executor`/`rollback`; mutators verify its provenance.
+- `ifm-store` is the only crate that opens `rusqlite::Connection` / runs SQL.
+- `ifm-engine::adapters` may read files through `ifm-platform` read-only helpers but may not
+  write, hash large binaries unnecessarily, or open network connections.
+- `ifm-ai` is the only crate allowed network calls, and only to `http://127.0.0.1:11434`.
+- Every crate except `ifm-platform` starts with `#![forbid(unsafe_code)]`; `ifm-platform`
+  isolates Win32 calls inside small safe wrappers.
+- UI models read via `ifm-engine` query methods; UI never opens a writable DB connection.
 
 ### 3.2 Module contracts
 
 | Module | Primary API | Inputs | Outputs | Must not |
 |---|---|---|---|---|
-| `config.py` | `load_config()`, `validate_policy()`, `policy_hash()` | TOML, CLI overrides | `Config`, `Policy` | Scan files |
-| `models.py` | Enums and frozen dataclasses | — | Domain types | Import DB or UI |
-| `db.py` | `connect()`, `migrate()`, repositories/UoW | SQL, params | Rows/DTOs | Decide policy |
-| `fs_read.py` | `iter_entries()`, `lstat()`, `read_header()`, `file_id()` | Paths | Metadata/read-only bytes | Mutate |
-| `fs_mutate.py` | `rename_no_replace()`, `copy_verify()`, `remove_verified_source()` | `ExecutionToken` + journaled intent | Mutations | Be called outside executor/rollback |
-| `scanner.py` | `scan(scan_id, roots, policy)` | Roots, exclusions | `files`, `scan_roots` | Classify/move |
-| `project_detector.py` | `detect(scan_id)` | Inventory | `projects`, file statuses | Analyze imports |
-| `dependency_analyzer.py` | `analyze(scan_id)` | Projects, inventory | `dependency_edges`, reports | Execute project code |
-| `classifier.py` | `classify(scan_id, options)` | Independent files, rules | `classifications`, `review_queue` | Move files |
-| `planner.py` | `build_plan(scan_id, policy)`, `compute_risk()` | Classifications, edges | `plans`, `plan_items` | Mutate filesystem |
-| `executor.py` | `execute(plan_id, token)`, `preflight()` | Approved plan | `transactions`, operations, moves | Plan/classify |
-| `rollback.py` | `rollback(tx_id, token)`, `reconcile_startup()` | Journal | Reversed operations | Guess ambiguous state |
-| `ai.py` | `health()`, `classify(file_ctx)` | Local Ollama | Validated suggestion or error | Override safety |
-| `service.py` | One method per workflow | CLI/UI requests | DTOs, status | Contain UI code |
+| `ifm-core::config` | `load_config()`, `validate_policy()`, `policy_hash()` | TOML, CLI overrides | `Config`, `Policy` | Scan files |
+| `ifm-core::models` | Enums and plain data structs | — | Domain types | Import DB or UI |
+| `ifm-store` | `connect()`, `migrate()`, repositories/UoW | SQL, params | Rows/DTOs | Decide policy |
+| `ifm-platform::fs_read` | `iter_entries()`, `lstat()`, `read_header()`, `file_id()` | Paths | Metadata/read-only bytes | Mutate |
+| `ifm-platform::fs_mutate` | `rename_no_replace()`, `copy_verify()`, `remove_verified_source()` | `ExecutionToken` + journaled intent | Mutations | Be called outside executor/rollback |
+| `ifm-engine::scanner` | `scan(scan_id, roots, policy)` | Roots, exclusions | `files`, `scan_roots` | Classify/move |
+| `ifm-engine::project_detector` | `detect(scan_id)` | Inventory | `projects`, file statuses | Analyze imports |
+| `ifm-engine::dependency_analyzer` | `analyze(scan_id)` | Projects, inventory | `dependency_edges`, reports | Execute project code |
+| `ifm-engine::classifier` | `classify(scan_id, options)` | Independent files, rules | `classifications`, `review_queue` | Move files |
+| `ifm-engine::planner` | `build_plan(scan_id, policy)`, `compute_risk()` | Classifications, edges | `plans`, `plan_items` | Mutate filesystem |
+| `ifm-engine::executor` | `execute(plan_id, token)`, `preflight()` | Approved plan | `transactions`, operations, moves | Plan/classify |
+| `ifm-engine::rollback` | `rollback(tx_id, token)`, `reconcile_startup()` | Journal | Reversed operations | Guess ambiguous state |
+| `ifm-ai` | `health()`, `classify(file_ctx)` | Local Ollama | Validated suggestion or error | Override safety |
+| `ifm-engine::service` | One method per workflow | CLI/UI requests | DTOs, status | Contain UI code |
 
 ---
 
@@ -208,7 +201,7 @@ sequenceDiagram
 
     U->>S: scan(roots, policy)
     S->>SC: scan()
-    SC->>FS: os.scandir / lstat (read-only)
+    SC->>FS: Win32 enumeration / lstat (read-only)
     SC->>DB: batch insert files
     U->>S: detect()
     S->>PD: detect()
@@ -269,71 +262,41 @@ Adapters are static, deterministic, and side-effect-free. An adapter may read te
 JSON, TOML, YAML, image headers, or a bounded binary header. It may not execute project code,
 invoke package managers, or make network calls.
 
-```python
-# ifm/core/adapters/base.py
-from __future__ import annotations
+```rust
+// crates/ifm-engine/src/adapters/mod.rs
+use serde::Serialize;
 
-from dataclasses import dataclass
-from typing import Any, Protocol
+#[derive(Debug, Clone, Serialize)]
+pub struct DependencyEdge {
+    pub src_path: String,             // absolute source file
+    pub dst_path: Option<String>,     // absolute or project-relative target
+    pub kind: String,                 // import|asset|project_reference|package|config|media_source|unknown
+    pub resolved: bool,
+    pub evidence: String,             // short human-readable token
+    pub line: Option<u32>,
+    pub column: Option<u32>,
+}
 
+#[derive(Debug, Clone, Serialize)]
+pub struct NotInspected {
+    pub path: String,
+    pub reason: String,               // binary_format|encrypted|permission|size_limit|unsupported
+}
 
-@dataclass(frozen=True, slots=True)
-class DependencyEdge:
-    src_path: str                 # absolute source file
-    dst_path: str | None          # absolute or project-relative target
-    kind: str                     # import|asset|project_reference|package|config|media_source|unknown
-    resolved: bool
-    evidence: str                 # short human-readable token
-    line: int | None = None
-    column: int | None = None
+#[derive(Debug, Clone, Serialize)]
+pub struct DependencyReport {
+    pub discovered: Vec<DependencyEdge>,
+    pub not_inspected: Vec<NotInspected>,
+    pub confidence: f32,              // 0.0 .. 1.0
+    pub blind_spots: Vec<String>,     // stable codes, e.g. "aep_binary_internals"
+}
 
-
-@dataclass(frozen=True, slots=True)
-class NotInspected:
-    path: str
-    reason: str                   # binary_format|encrypted|permission|size_limit|unsupported
-
-
-@dataclass(frozen=True, slots=True)
-class DependencyReport:
-    discovered: tuple[DependencyEdge, ...]
-    not_inspected: tuple[NotInspected, ...]
-    confidence: float             # 0.0 .. 1.0
-    blind_spots: tuple[str, ...]  # stable codes, e.g. "aep_binary_internals"
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "discovered": [
-                {
-                    "src_path": e.src_path,
-                    "dst_path": e.dst_path,
-                    "kind": e.kind,
-                    "resolved": e.resolved,
-                    "evidence": e.evidence,
-                    "line": e.line,
-                    "column": e.column,
-                }
-                for e in self.discovered
-            ],
-            "not_inspected": [
-                {"path": n.path, "reason": n.reason} for n in self.not_inspected
-            ],
-            "confidence": self.confidence,
-            "blind_spots": list(self.blind_spots),
-        }
-
-
-class DependencyAdapter(Protocol):
-    name: str
-    version: str
-
-    def supports(self, project: "ProjectContext") -> bool: ...
-
-    def analyze(
-        self,
-        project: "ProjectContext",
-        inventory: "InventoryView",
-    ) -> DependencyReport: ...
+pub trait DependencyAdapter: Send + Sync {
+    fn name(&self) -> &'static str;
+    fn version(&self) -> &'static str;
+    fn supports(&self, project: &ProjectContext) -> bool;
+    fn analyze(&self, project: &ProjectContext, inventory: &InventoryView) -> DependencyReport;
+}
 ```
 
 `ProjectContext` carries the project root, kind, marker paths, and parsed config. `InventoryView`
@@ -889,12 +852,13 @@ which one is authoritative, leave both and mark `AMBIGUOUS`. Never delete either
 
 - Journal writes use `BEGIN IMMEDIATE` and are committed before the corresponding mutation.
 - `synchronous=FULL` in WAL mode; no `PRAGMA synchronous=NORMAL` override.
-- Cross-volume copies flush the file (`os.fsync`, `FlushFileBuffers`) before rename.
-- Same-volume rename uses a no-replace primitive:
+- Cross-volume copies flush the file (`File::sync_all` / `FlushFileBuffers`) before rename.
+- Same-volume rename uses a no-replace primitive in `ifm-platform`:
   - `MoveFileExW(src, dst, MOVEFILE_WRITE_THROUGH)` without
     `MOVEFILE_REPLACE_EXISTING`, or
-  - `os.rename` on Windows, which fails if the destination exists.
-- Do not use `shutil.move`, `os.replace`, or `Path.rename` for a destination that may exist.
+  - a `rename` call that fails if the destination exists.
+- Do not use `std::fs::rename`, `std::fs::copy`, or any replace-existing primitive for a
+  destination that may exist (enforced by `clippy.toml`).
 - After rename, verify source absence and destination identity.
 - Destination parent directories are created before the transaction starts and are included
   in preflight; an empty directory creation is not a file mutation but is still audited.
@@ -904,26 +868,29 @@ which one is authoritative, leave both and mark `AMBIGUOUS`. Never delete either
 
 ## 8. Risk scoring integration
 
-`planner.py` owns risk scoring. It combines detector confidence, adapter reports, destination
-facts, and filesystem attributes into a stable `LOW`/`MEDIUM`/`HIGH`/`BLOCKED` level.
+`ifm-engine::planner` owns risk scoring. It combines detector confidence, adapter reports,
+destination facts, and filesystem attributes into a stable `LOW`/`MEDIUM`/`HIGH`/`BLOCKED`
+level.
 
-```python
-# Conceptual, implemented in planner.py
-def compute_risk(item: PlanCandidate, ctx: RiskContext) -> RiskResult:
-    if any(hard_blocker(item, ctx)):
-        return RiskResult("BLOCKED", reasons)
-    score = 0
-    score += 15 if ctx.cross_volume else 0
-    score += 15 if ctx.removable_endpoint else 0
-    score += 20 if ctx.size_bytes > 10 * 1024**3 else 0
-    score += 20 if ctx.path_length > 240 else 0
-    score += 10 if ctx.collision_same_content else 0
-    score += 20 if ctx.collision_different_content else 0
-    score += 10 if ctx.metadata_loss_expected else 0
-    score += 10 if ctx.executable_not_blocked else 0
-    score = min(score, 100)
-    level = "LOW" if score < 40 else "MEDIUM" if score < 70 else "HIGH"
-    return RiskResult(level, reasons)
+```rust
+// Conceptual, implemented in crates/ifm-engine/src/planner.rs
+fn compute_risk(item: &PlanCandidate, ctx: &RiskContext) -> RiskResult {
+    if hard_blocker(item, ctx).is_some() {
+        return RiskResult::new(RiskLevel::Blocked, reasons);
+    }
+    let mut score = 0u32;
+    if ctx.cross_volume { score += 15; }
+    if ctx.removable_endpoint { score += 15; }
+    if ctx.size_bytes > 10 * 1024 * 1024 * 1024 { score += 20; }
+    if ctx.path_length > 240 { score += 20; }
+    if ctx.collision_same_content { score += 10; }
+    if ctx.collision_different_content { score += 20; }
+    if ctx.metadata_loss_expected { score += 10; }
+    if ctx.executable_not_blocked { score += 10; }
+    let score = score.min(100);
+    let level = if score < 40 { RiskLevel::Low } else if score < 70 { RiskLevel::Medium } else { RiskLevel::High };
+    RiskResult::new(level, reasons)
+}
 ```
 
 - `BLOCKED` items never enter `transaction_operations`.
@@ -941,9 +908,9 @@ The full hard-blocker list and point table are in
 
 ### 9.1 Entry points
 
-- `ifm` — console script; headless.
-- `ifm-ui` — windowed PySide6 launcher.
-- `python -m ifm` — equivalent to `ifm` for development.
+- `ifm` — console binary from `ifm-cli`; headless.
+- `ifm-ui` — Tauri v2 desktop launcher (R5); windowed.
+- `cargo run -p ifm-cli -- <args>` — equivalent to `ifm` for development.
 
 ### 9.2 Global options
 
@@ -1029,16 +996,17 @@ ifm rollback --tx tx_01J... --execute
 
 ---
 
-## 10. Seven-section PySide6 UI
+## 10. Seven-section Tauri v2 UI
 
-The UI is a **review-and-approve surface**, not an IDE. It has exactly seven sections and no
-code editor, terminal, plugin host, or arbitrary file operations.
+The UI (R5) is a **review-and-approve surface**, not an IDE. It uses Tauri v2 with plain
+HTML/CSS/JS (no frontend build step). It has exactly seven sections and no code editor,
+terminal, plugin host, or arbitrary file operations.
 
 ```mermaid
 flowchart TB
-    MW["QMainWindow<br/>ifm-ui"]
+    MW["Tauri window<br/>ifm-ui"]
     NAV["Left navigation<br/>7 fixed sections"]
-    STACK["QStackedWidget"]
+    STACK["Section panel host"]
     MW --> NAV --> STACK
     STACK --> O["1. Overview"]
     STACK --> I["2. File Inventory"]
@@ -1074,17 +1042,18 @@ the file. A new plan must be generated and approved for any movement.
 
 ### 10.3 Threading and data access
 
-- The GUI thread never performs scan, hash, query-over-100k-rows, execution, or rollback.
-- Workers are `QThreadPool`/`QRunnable` objects that call `ifm.core.service`.
-- Each worker opens its own read-only DB connection or receives a serialized DTO; SQLite
+- The WebView/UI thread never performs scan, hash, query-over-100k-rows, execution, or
+  rollback.
+- Long-running work runs in Tauri commands/background Rust tasks that call `ifm-engine`
+  services and return serialized DTOs/events.
+- Each task opens its own read-only DB connection or receives a serialized DTO; SQLite
   connections are never shared across threads.
-- Progress uses signals: `scan_progress`, `hash_progress`, `plan_ready`, `tx_state_changed`,
+- Progress uses events: `scan_progress`, `hash_progress`, `plan_ready`, `tx_state_changed`,
   `recovery_required`, `error`.
-- Tables use paginated `QAbstractTableModel` implementations; filters are applied in SQL,
-  not by loading all rows.
+- Tables are paginated/virtualized; filters are applied in SQL, not by loading all rows.
 - The dependency graph caps visible nodes (default 2,000). Above the cap, show a filtered
   table and a "refine filter" message. Do not render 100k nodes.
-- The UI never imports `fs_mutate` or opens the DB in write mode.
+- The UI never imports mutation primitives or opens the DB in write mode.
 
 ### 10.4 Approval UX
 
@@ -1119,11 +1088,12 @@ The banner links to **Execution History**. No auto-execution on startup.
 
 ### 10.6 UI test strategy
 
-- `pytest-qt` with `QT_QPA_PLATFORM=offscreen`.
+- Headless UI harness/browser tests over the Tauri command boundary (no real filesystem
+  mutation).
 - Smoke test: launch main window, assert seven sections exist.
 - Approval test: clicking Approve without the confirmation dialog does nothing.
-- Read-only test: monkeypatch `ifm.core.fs_mutate` to raise if imported/called; exercise all
-  sections.
+- Read-only test: static check that the UI does not call mutation primitives; exercise all
+  sections through mocked engine DTOs.
 - Recovery test: seed a `PARTIAL_ROLLBACK` transaction; assert banner and disabled actions.
 - Pagination test: seed 100k rows; assert only one page is materialized.
 
@@ -1131,32 +1101,30 @@ The banner links to **Execution History**. No auto-execution on startup.
 
 ## 11. Packaging and deployment
 
-### 11.1 PyInstaller layout
+### 11.1 Rust release packaging (R6)
 
 Two executables:
 
 | Executable | Console | Purpose |
 |---|---|---|
 | `ifm.exe` | Yes | CLI, scripts, recovery |
-| `ifm-ui.exe` | No (windowed) | Seven-section UI |
+| `ifm-ui.exe` | No (windowed) | Seven-section Tauri v2 UI |
 
-Use **one-folder** mode (`--onedir`) for v1:
+Packaging plan for v1 (implemented in R6):
 
-- faster startup than one-file,
-- easier Qt plugin diagnostics,
-- simpler rule/migration data bundling,
-- no extraction to a temp directory on every launch.
+- Build `ifm.exe` from `ifm-cli` with the workspace release profile
+  (`opt-level = "s"`, LTO, `codegen-units = 1`, strip, `panic = "abort"`).
+- Build the Tauri v2 app (WebView2 runtime on Windows 11) using its NSIS installer/bundle
+  tooling; no Python runtime or frontend build step.
+- Bundle:
 
-The spec file must bundle:
+  - `rules/*.yaml`,
+  - `migrations/*.sql`,
+  - app icon and license/notice files,
+  - embedded crate/package metadata.
 
-- `rules/*.yaml`,
-- `migrations/*.sql`,
-- Qt platform plugins and image formats,
-- app icon and license/notice files,
-- `ifm` package metadata.
-
-Hidden imports: verify PySide6 modules actually imported (QtWidgets, QtCore, QtGui,
-QtSvg/QtCharts only if used). Do not import the entire Qt namespace.
+- Ship a one-folder/installer layout that keeps rule/migration data readable and avoids
+  per-launch extraction.
 
 ### 11.2 Runtime data
 
@@ -1173,11 +1141,12 @@ standard user account without administrator rights.
 
 - Build on the current Windows 11 machine.
 - Test in a clean Windows 11 VM or Windows Sandbox if available (Hyper-V is present).
-- Launch `ifm-ui.exe` with no Python installed; verify all seven sections.
+- Launch `ifm-ui.exe` on a clean Windows 11 machine without any dev toolchain; verify all
+  seven sections.
 - Run `ifm.exe doctor`, `scan`, `plan`, `preview` on a synthetic tree.
 - Verify `ifm.exe apply --execute` and `ifm.exe rollback --tx ... --execute` on the synthetic
   tree.
-- Confirm no missing DLL/Qt plugin errors and no console window for the UI.
+- Confirm no missing DLL/WebView2 errors and no console window for the UI.
 - Confirm the DB/log/config paths are created correctly and no files are written to the
   install directory.
 
@@ -1192,28 +1161,30 @@ standard user account without administrator rights.
 | New category/subcategory | Yes, but gated | Update taxonomy in `CLASSIFICATION_AND_AI.md`, planner tests, UI filter labels |
 | New transaction state | No | Would invalidate recovery tests and docs; requires a major design review |
 | New UI section | No | The 7-section rule is a product constraint; use filters/panels instead |
-| New mutation primitive | Only via `fs_mutate` | Must require `ExecutionToken`, have a journal contract, and fault-injection tests |
+| New mutation primitive | Only via `ifm-platform::fs_mutate` | Must require `ExecutionToken`, have a journal contract, and fault-injection tests |
 | New network integration | No in v1 | Violates local-only/privacy; requires explicit product decision |
 | New database | No | SQLite WAL is the single source of truth |
 
 ### 12.1 Adapter registration
 
-```python
-# ifm/core/adapters/__init__.py
-ADAPTERS: tuple[DependencyAdapter, ...] = (
-    PythonAdapter(),
-    NodeAdapter(),
-    DotNetAdapter(),
-    JvmAdapter(),
-    RustAdapter(),
-    GoAdapter(),
-    ConfigAdapter(),
-    AdobeAdapter(),
-    BlenderAdapter(),
-    ResolveAdapter(),
-    MediaAdapter(),
-    UnknownAdapter(),
-)
+```rust
+// crates/ifm-engine/src/adapters/mod.rs
+pub fn adapters() -> Vec<Box<dyn DependencyAdapter>> {
+    vec![
+        Box::new(PythonAdapter::new()),
+        Box::new(NodeAdapter::new()),
+        Box::new(DotNetAdapter::new()),
+        Box::new(JvmAdapter::new()),
+        Box::new(RustAdapter::new()),
+        Box::new(GoAdapter::new()),
+        Box::new(ConfigAdapter::new()),
+        Box::new(AdobeAdapter::new()),
+        Box::new(BlenderAdapter::new()),
+        Box::new(ResolveAdapter::new()),
+        Box::new(MediaAdapter::new()),
+        Box::new(UnknownAdapter::new()),
+    ]
+}
 ```
 
 Registration is static and deterministic. No dynamic plugin discovery in v1.
@@ -1271,13 +1242,14 @@ reproduce a decision.
 
 Reports:
 
-- interpreter path and version; `.venv` status;
-- SQLite version and WAL mode;
-- DB path, size, schema version, integrity check (`PRAGMA quick_check`);
+- platform/system version and `ifm` crate version;
+- SQLite version from `ifm-store` and WAL mode (once the store layer exists);
+- DB path (reported, never created by `doctor`), size, schema version, integrity check
+  (`PRAGMA quick_check`) once a catalog exists;
 - free space on C: and destination root;
-- Python package versions;
-- Ollama binary/API status and models (if enabled);
-- GPU name/VRAM via `nvidia-smi` (best effort);
+- Rust crate/tool versions available at runtime;
+- Ollama API status and models (localhost only, best effort);
+- GPU name/VRAM via `nvidia-smi` (best effort, timeout-bounded);
 - pending recovery transactions;
 - hard-blocked path configuration.
 

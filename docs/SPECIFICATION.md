@@ -3,7 +3,8 @@
 **Document status:** Baseline, implementation-ready.
 **Product:** Intelligent File Manager (`ifm`).
 **Platform:** Windows 11 x64, local single-user.
-**Runtime:** Python 3.14.2 in a dedicated `.venv` (fallback 3.12.10).
+**Runtime:** Rust (edition 2024, MSRV 1.85) Cargo workspace; see the approved design in
+[`docs/superpowers/specs/2026-12-16-rust-rewrite-design.md`](superpowers/specs/2026-12-16-rust-rewrite-design.md).
 **Companion documents:** [`README.md`](../README.md), [`AGENTS.md`](../AGENTS.md),
 [`ARCHITECTURE.md`](ARCHITECTURE.md), [`CLASSIFICATION_AND_AI.md`](CLASSIFICATION_AND_AI.md),
 [`ROADMAP.md`](ROADMAP.md).
@@ -33,7 +34,7 @@ The system:
 - Development projects, creative suites, AI/ML projects, media libraries, and document
   collections.
 - Reparse-point-safe scanning and cloud-placeholder-aware behavior.
-- A headless CLI (`ifm`) and a seven-section PySide6 desktop UI.
+- A headless CLI (`ifm`) and a seven-section Tauri v2 (plain HTML/CSS/JS) desktop UI.
 - Optional, disabled-by-default local Ollama classification.
 
 ### 1.2 Out of scope for v1
@@ -84,9 +85,9 @@ The system:
 | GPU | NVIDIA RTX 5070, 12,227 MiB VRAM (verified via `nvidia-smi`) |
 | Storage | C: 954 GB SSD / D: 1,397 GB HDD (likely external) |
 | Long paths | `LongPathsEnabled=1` (verified) |
-| Python | 3.14.2 default; 3.12.10 fallback; dedicated `.venv` mandatory |
-| SQLite | 3.50.4 bundled with Python 3.14.2 |
-| GUI | PySide6 6.12.1 (to be installed in Phase 5) |
+| Rust | 1.94.0 installed; edition 2024; MSRV 1.85; Cargo workspace |
+| SQLite | 3.50.2 bundled with `rusqlite` 0.37 (`ifm-store`) |
+| GUI | Tauri v2, plain HTML/CSS/JS, no frontend build step (Phase R5) |
 | Optional AI | Ollama 0.40.21 installed; API currently stopped; `qwen3.5:9b` present |
 | Privileges | Normal user by default. No admin requirement for core operation. |
 
@@ -170,8 +171,9 @@ anything.
 
 **Requirements:**
 
-- P2-R1: Use `os.scandir` with `follow_symlinks=False` and `os.lstat` semantics. Do not use
-  `os.walk(followlinks=True)` or `pathlib.Path.rglob` without reparse checks.
+- P2-R1: Enumerate through `ifm-platform` using Win32 directory APIs (or a Rust directory
+  walker) with `lstat`-style metadata and no symlink following. Never rely on a recursive
+  walker that follows reparse points without an attribute check first.
 - P2-R2: Detect reparse points via `FILE_ATTRIBUTE_REPARSE_POINT` and, where available,
   `st_reparse_tag`. Record tag, target (best effort), and never descend.
 - P2-R3: Detect cloud placeholders via attributes:
@@ -602,7 +604,7 @@ tests named after the rule IDs. A violation is a release blocker.
 | **SF-05** | Never move a project member or resolved dependency target independently. Project units move only as a whole with explicit opt-in. | Eligibility gate uses `status`; planner rejects protected items. | Fixture project with external asset; assert both remain. |
 | **SF-06** | Never traverse or move junctions, symlinks, or reparse points. Mark them `PROTECTED`. | Scanner checks attributes before descent; executor re-checks. | Junction to an outside tree; assert not traversed, not moved, recorded. |
 | **SF-07** | Never silently overwrite an existing destination. | Rename without replace; collision policy. | Destination with different content; assert abort/suffix and original untouched. |
-| **SF-08** | Cross-volume moves use copy-temp-fsync-verify-rename-delete, not direct moves. | Executor protocol; no `shutil.move` across volumes. | Fault injection at each step; source remains until destination verified. |
+| **SF-08** | Cross-volume moves use copy-temp-fsync-verify-rename-delete, not direct moves. | Executor protocol; no direct `std::fs::rename`/`std::fs::copy` across volumes (clippy-disallowed). | Fault injection at each step; source remains until destination verified. |
 | **SF-09** | Preflight all hard conditions before the first mutation. | Executor full preflight; plan status gate. | Locked file, low space, long path, placeholder, collision fixtures abort before first op. |
 | **SF-10** | Operations are idempotent and crash-recoverable; no duplicate moves. | Stable op IDs, journal states, startup reconciliation. | Repeated crash/restart; assert idempotent final state and no duplicate destination. |
 | **SF-11** | Verify every operation; commit only when all are `VERIFIED`. | Executor verification phase; transaction state machine. | Hash mismatch fixture; transaction must not be `COMMITTED`. |
@@ -753,8 +755,8 @@ These are mandatory behaviors, not optional hardening.
 | NFR-09 | UI responsiveness | No operation > 100 ms on GUI thread; workers for scan/hash/execute; paging |
 | NFR-10 | Accessibility | Keyboard navigation, high-DPI, readable contrast, no color-only risk encoding |
 | NFR-11 | Portability | Windows 11 x64 only; no admin requirement; works from a standard user account |
-| NFR-12 | Packaging | PyInstaller one-folder `ifm-ui.exe` (windowed) and `ifm.exe` (console); no missing Qt plugins |
-| NFR-13 | Maintainability | `ruff` + `mypy` clean; core coverage >= 85%; all SF rules tested |
+| NFR-12 | Packaging | Rust release + Tauri v2 NSIS `ifm-ui.exe` (windowed) and `ifm.exe` (console); no missing WebView2/Tauri resources |
+| NFR-13 | Maintainability | `cargo fmt` + `cargo clippy --workspace --all-targets -- -D warnings` clean; core coverage >= 85%; all SF rules tested |
 | NFR-14 | Unicode | Full Unicode paths and filenames; no lossy encoding; display fallback for unprintable names |
 | NFR-15 | Time | UTC in DB; local time in UI/CLI display; ISO-8601 `Z` storage |
 | NFR-16 | Auditability | Every plan/approval/transaction transition is traceable to actor, time, and result |

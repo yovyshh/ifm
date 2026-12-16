@@ -4,43 +4,61 @@ This file is binding for every human or AI agent contributing to `FILEMANAGER`.
 Read [`README.md`](README.md), [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), and
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before editing code.
 
-**Current state:** documentation-only baseline. Do not create application source code until
-the user confirms the Phase 0/1 decisions listed at the end of
-[`docs/ROADMAP.md`](docs/ROADMAP.md#9-decisions-required-before-phase-1-coding).
+**Current state:** Phase R0 complete. The specification and architecture docs are the accepted
+Rust baseline, the Cargo workspace builds cleanly, and the only application code is the
+read-only `ifm doctor` diagnostic across the initial crates (`ifm-core`, `ifm-store`,
+`ifm-platform`, `ifm-ai`, `ifm-engine`, `ifm-cli`). See
+[`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md) for verified gate results.
+
+Phase R1 (SQLite WAL layer, scanner, project detector) is next and not yet started. Follow the
+approved design in
+[`docs/superpowers/specs/2026-12-16-rust-rewrite-design.md`](docs/superpowers/specs/2026-12-16-rust-rewrite-design.md)
+and the open decisions/defaults recorded in
+[`docs/ROADMAP.md`](docs/ROADMAP.md#9-decisions-required-before-phase-1-coding); if an open
+decision is unanswered, record the assumption in the phase kickoff note before coding.
 
 ---
 
 ## 1. Architecture law
 
-### 1.1 Three layers, one direction
+### 1.1 Layered Rust workspace, one direction
 
 ```text
-PySide6 UI (7 sections)  ─┐
-                          ├──> Headless Core Engine ──> SQLite WAL + filesystem
-Thin CLI (`ifm`)        ─┘
+ifm-ui (Tauri v2, 7 sections, R5)  ─┐
+                                     ├──> ifm-engine ──> ifm-store (SQLite WAL)
+ifm-cli (`ifm`, clap)              ─┘        │
+                                              ├──> ifm-platform ──> Windows filesystem
+                                              ├──> ifm-ai ──> localhost Ollama only
+                                              └──> ifm-core (pure, no I/O)
 ```
 
-- **Headless Core Engine** owns all business logic, persistence, and filesystem mutations.
-- **Thin CLI (`ifm`)** is the primary interface for automation, testing, and crash recovery.
-  It parses arguments, calls core services, and formats output. It must not duplicate logic.
-- **PySide6 UI** is a review-and-approve surface with exactly **7 sections**:
+- `ifm-core` is pure domain logic: zero dependencies, no I/O, no `unsafe`.
+- `ifm-store` owns all SQLite access through `rusqlite`; no other crate opens a DB directly.
+- `ifm-platform` is the only crate allowed `unsafe`, Win32 APIs, and filesystem primitives.
+- `ifm-ai` is the only crate allowed network calls, and only to `http://127.0.0.1:11434`.
+- `ifm-engine` owns the service facade, pipeline, planner, executor, rollback, and recovery.
+  Only the executor/rollback modules may call mutating `ifm-platform` primitives, and those
+  require an `ExecutionToken` that only the executor/rollback can construct.
+- `ifm-cli` is the thin `ifm` interface for automation, testing, and crash recovery. It parses
+  arguments, calls `ifm-engine` services, and formats output. It must not duplicate logic.
+- `ifm-ui` is a review-and-approve Tauri v2 surface with exactly **7 sections**:
   *Overview, File Inventory, Project Detection, Dependency Graph, Organization Plan,
   Execution History, Settings*.
 - The UI is **never an IDE**: no code editor, terminal, plugin marketplace, file rename/delete
   operations, or arbitrary command runner.
-- Import direction is one-way:
-  `cli -> core`, `ui -> core`, `core -> nothing above it`.
-  `core` must never import `ifm.cli` or `ifm.ui`.
-- Only `ifm.core.executor` and `ifm.core.rollback` may call filesystem mutation primitives.
-  All other modules use read-only helpers from `ifm.core.fs_read`.
-- Mutation primitives in `ifm.core.fs_mutate` require an `ExecutionToken` that only the
-  executor/rollback can construct. This is a code-level guard, not a convention.
+- Import direction is one-way: `ifm-cli | ifm-ui -> ifm-engine -> {ifm-core, ifm-store,
+  ifm-platform, ifm-ai}`; lower crates never import upward. `ifm-core`, `ifm-store`,
+  `ifm-ai`, `ifm-engine`, and `ifm-cli` begin with `#![forbid(unsafe_code)]`.
 
 ### 1.2 Build order is mandatory
 
-1. **Phase 1-4:** Headless core + `ifm` CLI + synthetic `pytest` suite.
-2. **Phase 5:** Simple 7-section PySide6 UI.
-3. **Phase 6:** PyInstaller packaging and end-to-end verification.
+1. **R0:** Workspace scaffold, safety lints, read-only `ifm doctor`, Rust docs baseline. (done)
+2. **R1:** SQLite WAL store, scanner, project detector.
+3. **R2:** Dependency adapters, risk scoring, safety tests.
+4. **R3:** Classifier (Tier 1/2/3), optional Ollama, golden-set gates.
+5. **R4:** Planner, write-ahead executor, CLI commands, rollback/recovery.
+6. **R5:** Tauri v2 7-section UI.
+7. **R6:** Release packaging and end-to-end verification.
 
 Do not start the UI before the executor, rollback, and safety tests pass headless. Do not
 package before the UI and core pass the end-to-end checklist.
@@ -58,7 +76,7 @@ the short forms every agent must internalize:
 | SF-01 | Analysis is read-only. Scan/inventory/detect/analyze/classify/plan/preview never touch source files. |
 | SF-02 | Dry-run is the default. Mutation requires explicit `--execute`; the UI requires a confirmation dialog. |
 | SF-03 | A committed write-ahead journal row exists **before** any filesystem mutation. |
-| SF-04 | Move-only by default. No delete, truncate, overwrite, or `shutil.rmtree` on user data. The only source removal is the journaled post-verification step of a cross-volume move. |
+| SF-04 | Move-only by default. No delete, truncate, overwrite, or recursive-delete call on user data. The only source removal is the journaled post-verification step of a cross-volume move. |
 | SF-05 | Never move a file inside a detected project or a resolved dependency target. Projects move only as whole units, only when explicitly enabled. |
 | SF-06 | Never traverse or move junctions, symlinks, or any reparse point. Mark them `PROTECTED`. |
 | SF-07 | Never silently overwrite an existing destination. Fail or use a deterministic content-hash suffix. |
@@ -99,28 +117,23 @@ If any of these is true, the item, and where relevant the whole plan, must be bl
 
 ## 3. Environment rules
 
-### 3.1 Dedicated `.venv` only
+### 3.1 Cargo workspace only
 
-Never install project dependencies into the global Python interpreter. The machine has
-Python 3.14.2, 3.12.10, and 3.11.9. Use **3.14.2** for the project `.venv`; if Phase 0 finds a
-missing native wheel, switch the entire `.venv` to **3.12.10** and record the change.
-
-```powershell
-py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-core.txt -r requirements-dev.txt
-```
-
-Rules:
-
-- Invoke tools as `.\.venv\Scripts\python.exe -m <tool>`; do not rely on bare `python`,
-  `pip`, or `pytest` from `PATH`.
-- Never use `--user`, `--break-system-packages`, or global `pip install`.
-- Pin exact versions in `requirements.lock` after Phase 0; commit the lock file.
-- PySide6 and PyInstaller are installed in their own phases (5 and 6), not at the start of
-  core work.
-- `ifm doctor` must report the interpreter path, SQLite version, package versions, Ollama
-  reachability, GPU, and free space.
+- Windows 11 x64 is the only supported v1 target.
+- Rust **edition 2024**, MSRV **1.85**; toolchain is installed at
+  `C:\Users\Windows 11 Pro\.cargo\bin\` (`cargo`/`rustc` 1.94.0).
+- If `cargo` is not on `PATH`, invoke it by full path:
+  `& "$env:USERPROFILE\.cargo\bin\cargo.exe" <cmd>`.
+- Commit `Cargo.lock`; do not mix interpreters or add a Python baseline back.
+- Release profile settings (size/LTO/strip/panic=abort) live at workspace root.
+- Workspace lints are mandatory: `missing_docs = "deny"`, `unsafe_op_in_unsafe_fn = "deny"`,
+  `clippy::all = "deny"`, `clippy::disallowed_methods = "deny"`, and every crate has
+  `[lints] workspace = true`.
+- Root `clippy.toml` forbids direct `std::fs` delete/rename/copy/write/create calls. Only the
+  future executor/rollback layer through `ifm-platform` may mutate user files; store/state
+  writes must stay scoped to the app's own data folder with an explicit reviewed allowance.
+- `ifm doctor` must report the platform, Rust package version, SQLite version, DB path, cwd,
+  drive free space, Ollama reachability, and GPU without creating files.
 
 ### 3.2 Known machine constraints
 
@@ -131,55 +144,52 @@ Rules:
   absence is a real risk, and HDD random I/O must not be thrashed by parallel hashing.
 - `LongPathsEnabled=1`: still use extended-length path handling for compatibility and test
   both short and long paths.
-- `ffmpeg` is not on `PATH`: use the Python `static_ffmpeg` package or bundle a known binary;
-  never assume a shell-installed `ffmpeg`.
+- `ffmpeg` is not on `PATH`: use a bundled Rust video/image dependency or bundle a known
+  binary; never assume a shell-installed `ffmpeg`.
 
 ---
 
 ## 4. Coding rules
 
-### 4.1 Python style and structure
+### 4.1 Rust style and structure
 
-- `src/` layout; package name `ifm`.
-- Python 3.14 syntax only if the entire `.venv` is 3.14. If falling back to 3.12, do not use
-  3.13/3.14-only syntax.
-- Full type hints on public functions. `from __future__ import annotations` is allowed.
-- Prefer `dataclasses(frozen=True, slots=True)` and `enum.StrEnum` for domain models.
-- Use `pathlib.Path` for path composition, but use `os.scandir`, `os.lstat`, and Win32 APIs
-  where `pathlib` would follow reparse points or lose attributes.
+- Workspace layout under `crates/ifm-*`; binary name `ifm` from `ifm-cli`.
+- Every public item has a doc comment (`missing_docs = "deny"`).
+- `#![forbid(unsafe_code)]` at the root of every crate except `ifm-platform`.
+- Use `Result` for fallible operations; avoid `unwrap`/`expect` in production paths.
+  `ifm-platform` isolates all Win32 calls inside small safe wrappers with `unsafe` blocks;
+  `unsafe_op_in_unsafe_fn = "deny"` applies.
+- Prefer small focused modules and frozen/plain data types (`struct`, `enum`) for domain models.
+- Use `std::path::{Path, PathBuf}` for path composition, but use Win32 metadata/APIs in
+  `ifm-platform` where following reparse points would lose attributes.
 - All timestamps stored in UTC ISO-8601 with `Z` suffix; display in local time.
-- All database access through `ifm.core.db`; no ad-hoc `sqlite3.connect` calls elsewhere.
-- Use stdlib `sqlite3` with explicit SQL and versioned migrations. Do **not** introduce an ORM.
-- No global mutable state. Pass a `Context`/`UnitOfWork` explicitly.
-- No bare `except:`; catch specific exceptions and preserve the original chain.
-- No silent fallbacks that convert an error into a "safe" movement. Log and protect.
+- All database access through `ifm-store`; no ad-hoc `rusqlite::Connection::open` elsewhere.
+- Use explicit SQL and versioned migrations. Do **not** introduce an ORM.
+- No global mutable state. Pass explicit context/engine values.
+- No bare panics or silent fallbacks that convert an error into a "safe" movement. Log and
+  protect.
 
 ### 4.2 Dependencies
 
-Allowed core dependencies:
+Current R0 dependencies:
 
-| Dependency | Purpose | Phase |
+| Dependency | Crate | Purpose |
 |---|---|---|
-| `httpx` | Ollama HTTP client, timeouts, connection pooling | 3 |
-| `Pillow` | Image dimensions/EXIF | 3 |
-| `pywin32` | Reparse tags, file IDs, `MoveFileExW`, `FlushFileBuffers`, volume info | 1 |
-| `PyYAML` | Rule packs | 3 |
-| `tomli-w` | Writing `config.toml` (`tomllib` reads it) | 1 |
+| `rusqlite` (bundled) | `ifm-store` | SQLite WAL database |
+| `windows-sys` | `ifm-platform` | Win32 disk, version, reparse/file APIs |
+| `serde`, `serde_json` | `ifm-ai`, `ifm-engine`, `ifm-cli` | JSON reports/contracts |
+| `clap` (derive) | `ifm-cli` | Thin CLI parsing |
 
-UI dependencies: `PySide6` (Phase 5), optional `pytest-qt` for tests.
-Packaging: `PyInstaller` (Phase 6).
-Development: `pytest`, `pytest-timeout`, `ruff`, `mypy`.
-
-Do not add a dependency without:
+Later phases may add only dependencies approved in the design spec (e.g. hash, YAML rule
+packs, image dimensions, Tauri v2 for R5). Do not add a dependency without:
 
 1. A concrete need that cannot be met with the stdlib.
-2. A license compatible with the project.
-3. A Windows 11 x64 wheel for Python 3.14.2 (or a documented pure-Python fallback).
-4. An entry in the lock file and a note in the relevant doc.
+2. A license compatible with the project (MIT).
+3. A Windows 11 x64 build for the pinned Rust toolchain.
+4. An entry in `Cargo.lock` and a note in the relevant doc.
 
-Forbidden dependencies for v1: cloud SDKs, telemetry SDKs, background daemons
-(`watchdog` is not required), GUI frameworks other than PySide6, and any library that
-executes untrusted project code.
+Forbidden dependencies for v1: cloud SDKs, telemetry SDKs, background daemons, GUI frameworks
+other than Tauri v2 (R5), and any library that executes untrusted project code.
 
 ### 4.3 Database and filesystem rules
 
@@ -194,10 +204,9 @@ executes untrusted project code.
   `%LOCALAPPDATA%\ifm` and `%APPDATA%\ifm`.
 - Never follow reparse points during recursion. Check attributes before descending.
 - Use `\\?\` extended-length prefixes for Win32 calls when the path exceeds 240 characters.
-- Preserve timestamps on cross-volume copies (`shutil.copystat`) and record that ACLs may not
-  be preserved.
-- Test all mutation code against synthetic trees under `tmp_path`; never against the user's
-  real files.
+- Preserve timestamps on cross-volume copies and record that ACLs may not be preserved.
+- Test all mutation code against synthetic trees under the cargo target tmp directory; never
+  against the user's real files.
 
 ---
 
@@ -205,9 +214,10 @@ executes untrusted project code.
 
 ### 5.1 Synthetic test suite is mandatory
 
-- `pytest` only. Tests live in `tests/`.
-- Every filesystem test uses `tmp_path` or a dedicated fixture root. Never scan `C:\Users`,
-  `D:\`, or the project workspace itself.
+- `cargo test --workspace` only. Unit tests live beside code; integration tests in
+  `crates/*/tests/`.
+- Every filesystem test uses a synthetic fixture root (e.g. `CARGO_TARGET_TMPDIR`). Never
+  scan `C:\Users`, `D:\`, or the project workspace itself.
 - Build synthetic project trees for every supported ecosystem:
   Python, Node/TypeScript, .NET, Java/Kotlin, Rust, Go, creative Adobe/Blender/Resolve,
   AI/ML, and media.
@@ -229,30 +239,33 @@ executes untrusted project code.
   before journal write, after journal write, during copy, after copy, during rename, after
   rename, during source removal, during commit.
 - Every safety rule SF-01..SF-17 needs at least one explicit test named with the rule ID.
-- Coverage gate: **>= 85% line coverage for `ifm.core`**, with 100% of safety-critical
-  branches covered by named tests. Coverage is a floor, not a substitute for adversarial
-  tests.
+- Coverage gate: **>= 85% line coverage for engine/core crates (`ifm-core`, `ifm-engine`)**,
+  with 100% of safety-critical branches covered by named tests. Coverage is a floor, not a
+  substitute for adversarial tests.
 
 ### 5.2 Test isolation
 
 - The test suite must not require Ollama, a GPU, a network, or administrative privileges.
-  Ollama tests use a mock HTTP server. Junction tests skip with a clear reason if the
+  Ollama tests use a mock localhost TCP server. Junction tests skip with a clear reason if the
   environment cannot create one.
-- Use `PYTHONHASHSEED=0` and deterministic ordering in plan tests.
+- Use deterministic ordering in plan tests (`BTreeMap`/sorted output).
 - Golden files store expected plans as JSON with sorted keys and normalized paths.
 - Do not commit real user data, secrets, or large binaries. Generate fixtures in code.
+- Clippy's disallowed-method lint applies to tests too: do not call `std::fs` delete/rename/
+  copy/write primitives; clean up with scoped allowances only when explicitly reviewed.
 
 ### 5.3 Definition of done
 
 A change is done only when:
 
 1. Behavior is covered by tests, including failure paths.
-2. `ruff check` and `mypy` pass on touched modules.
-3. `pytest` passes locally in `.venv`.
-4. Safety rules affected by the change have explicit tests.
-5. Docs are updated if a command, schema, state name, category, or config key changed.
-6. No real filesystem mutation occurred outside `tmp_path`.
-7. `ifm doctor` remains green.
+2. `cargo fmt --all -- --check` passes.
+3. `cargo clippy --workspace --all-targets -- -D warnings` passes.
+4. `cargo test --workspace` passes locally.
+5. Safety rules affected by the change have explicit tests.
+6. Docs are updated if a command, schema, state name, category, or config key changed.
+7. No real filesystem mutation occurred outside the synthetic test root.
+8. `ifm doctor` remains green.
 
 ---
 
@@ -284,18 +297,20 @@ A change is done only when:
 ## 7. UI rules
 
 - Exactly seven sections; do not add an eighth "console" or "editor" section.
-- The UI reads from core services and the SQLite catalog. It never mutates the filesystem
-  directly and never imports `ifm.core.fs_mutate`.
-- All long-running work runs off the GUI thread (`QThreadPool`/`QRunnable`); use signals to
-  update models.
-- Every table uses a paginated `QAbstractTableModel`; never load 1M rows into a widget.
+- The Tauri v2 UI (R5, plain HTML/CSS/JS, no frontend build step) reads from `ifm-engine`
+  services and the SQLite catalog. It never mutates the filesystem directly and never imports
+  mutation primitives.
+- All long-running work runs off the UI thread via Tauri commands/background tasks; emit
+  snapshots/events to update views.
+- Every table is paginated/virtualized; never load 1M rows into a widget.
 - Approval is an explicit action with a dialog that shows the plan hash, item count, risk
   summary, and the phrase **"This will move files. Review the plan."**
 - The UI must surface recovery state on launch: any `ROLLBACK_REQUIRED`,
   `PARTIAL_ROLLBACK`, or `AMBIGUOUS` operation gets a persistent banner and a link to
   Execution History.
 - No auto-execution on startup, no background watcher, no silent retry that mutates files.
-- Use Qt's high-DPI support and keyboard navigation. Test with `QT_QPA_PLATFORM=offscreen`.
+- Support high-DPI and keyboard navigation. Test with headless browser/WebView harnesses where
+  possible.
 
 ---
 
@@ -304,7 +319,7 @@ A change is done only when:
 Before writing code, an agent must:
 
 1. Read the relevant spec section and the safety rules it touches.
-2. State the module boundary being changed and confirm no forbidden import is introduced.
+2. State the crate boundary being changed and confirm no forbidden import is introduced.
 3. Identify the tests that will prove the change, including at least one failure-path test.
 4. Check whether the change affects a command, schema, state name, category, or config key;
    update docs in the same change.
@@ -314,8 +329,8 @@ While working:
 - Never run `ifm apply --execute` or `ifm rollback --execute` against real user data.
 - Never delete files to "clean up" a test or a failed run.
 - Never edit `chat_history.md`; it is historical source material.
-- Never silently change a public name (`ifm`, module names, state names, tier names, category
-  names). Renames require a doc-wide search and update.
+- Never silently change a public name (`ifm`, crate/module names, state names, tier names,
+  category names). Renames require a doc-wide search and update.
 - If a requirement is ambiguous, choose the more protective behavior and record the assumption
   in the PR/commit notes and in the relevant doc.
 
@@ -333,7 +348,7 @@ Use these exact names across code, docs, CLI, DB, and UI:
 | Concept | Canonical name |
 |---|---|
 | Product / command | `ifm` |
-| Package | `ifm` |
+| Workspace crate prefix | `ifm-*` |
 | CLI entry point | `ifm` |
 | UI entry point | `ifm-ui` |
 | Transaction states | `OPEN`, `EXECUTING`, `VERIFIED`, `COMMITTED`, `ROLLBACK_REQUIRED`, `ROLLING_BACK`, `ROLLED_BACK`, `PARTIAL_ROLLBACK`, `ABORTED` |
@@ -352,8 +367,10 @@ Use these exact names across code, docs, CLI, DB, and UI:
 - [`README.md`](README.md) — vision, guarantees, environment, links.
 - [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) — 11 phases, 17 safety rules, ecosystems,
   Windows edge cases, NFRs.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — modules, adapters, SQLite schema,
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — crates, adapters, SQLite schema,
   transaction protocol, CLI, UI.
 - [`docs/CLASSIFICATION_AND_AI.md`](docs/CLASSIFICATION_AND_AI.md) — Tier 1/2/3 behavior,
   duplicate detection, Ollama models.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — phases, exit criteria, tests, open decisions.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — R0-R6 phases, exit criteria, tests, open decisions.
+- [`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md) — verified R0 gate results.
+- [`docs/superpowers/specs/2026-12-16-rust-rewrite-design.md`](docs/superpowers/specs/2026-12-16-rust-rewrite-design.md) — approved Rust rewrite design.
