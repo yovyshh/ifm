@@ -123,7 +123,14 @@ pub fn create_plan(conn: &Connection, scan_id: Option<&str>) -> Result<Value, Ap
     let scan_id = resolve_scan_id(conn, scan_id)?;
     let cfg = load_config(conn)?;
     let plan_id = new_id("plan");
-    let policy_hash = cfg.policy_hash.clone();
+    let policy_hash: String = conn
+        .query_row(
+            "SELECT policy_hash FROM scans WHERE id=?1",
+            params![scan_id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| AppError::not_found(format!("scan not found: {scan_id}")))?;
     let target_root = cfg.target_root.clone();
     let now = now_utc();
     let mut used_destinations: HashSet<String> = HashSet::new();
@@ -374,7 +381,9 @@ pub fn create_plan(conn: &Connection, scan_id: Option<&str>) -> Result<Value, Ap
             &json!({"plan_id": plan_id, "scan_id": scan_id, "plan_hash": hash, "summary": summary})
                 .to_string(),
         );
-        Ok(json!({"plan_id": plan_id, "scan_id": scan_id, "plan_hash": hash, "summary": summary}))
+        Ok(
+            json!({"plan_id": plan_id, "scan_id": scan_id, "plan_hash": hash, "policy_hash": policy_hash, "summary": summary}),
+        )
     })();
     match outcome {
         Ok(v) => {

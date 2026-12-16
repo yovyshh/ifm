@@ -164,8 +164,10 @@ fn classify_ext(ext: &str) -> Outcome {
             };
         }
     };
-    let needs_review = matches!(rule, "R-DOC-006" | "R-INST-003" | "R-AUDIO-003" | "R-AI-001" | "R-CODE-001" if rule == "R-DOC-006" || rule == "R-INST-003" || rule == "R-AUDIO-003" || rule == "R-AI-001");
-    let _ = reason;
+    let needs_review = matches!(
+        rule,
+        "R-DOC-006" | "R-INST-003" | "R-AUDIO-003" | "R-AI-001"
+    );
     Outcome {
         tier: 1,
         category: cat,

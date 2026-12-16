@@ -595,3 +595,99 @@ fn sf_17_audit_log_is_append_only() {
     let summary = &plan["summary"];
     assert!(summary.get("ai").is_none());
 }
+
+#[test]
+fn plan_hash_mismatch_is_rejected() {
+    let f = make_fixture("tamper");
+    let (plan_id, _, _) = prepare_plan(&f);
+    ifm_engine::plan::approve_plan(&f.conn, &plan_id, true).unwrap();
+    f.conn
+        .execute(
+            "UPDATE plan_items SET dst_path = dst_path || '.tampered' WHERE plan_id=?1 AND action='MOVE'",
+            params![plan_id],
+        )
+        .unwrap();
+    let err = ifm_engine::execute::apply(&f.conn, &plan_id, true, true, false, false).unwrap_err();
+    assert_eq!(err.code, 5);
+    assert!(f.downloads.join("notes.txt").exists());
+    let tx_count: i64 = f
+        .conn
+        .query_row("SELECT count(*) FROM transactions", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(tx_count, 0);
+}
+
+#[test]
+fn rollback_ambiguity_never_deletes_or_overwrites() {
+    let f = make_fixture("ambiguous");
+    let (plan_id, _, _) = prepare_plan(&f);
+    ifm_engine::plan::approve_plan(&f.conn, &plan_id, true).unwrap();
+    let result = ifm_engine::execute::apply(&f.conn, &plan_id, true, true, false, false).unwrap();
+    let tx_id = result["tx_id"].as_str().unwrap().to_string();
+    let dst = f
+        .organized
+        .join("Documents")
+        .join("Notes")
+        .join("notes.txt");
+    assert!(dst.exists());
+    assert!(!f.downloads.join("notes.txt").exists());
+    write_file(&f.downloads.join("notes.txt"), "impostor");
+    let err = ifm_engine::recover::rollback(&f.conn, &tx_id, true, true, false).unwrap_err();
+    assert_eq!(err.code, 6);
+    assert_eq!(
+        std::fs::read_to_string(f.downloads.join("notes.txt")).unwrap(),
+        "impostor"
+    );
+    assert_eq!(std::fs::read_to_string(&dst).unwrap(), "notes");
+    let state: String = f
+        .conn
+        .query_row(
+            "SELECT state FROM transactions WHERE id=?1",
+            params![tx_id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(state, "PARTIAL_ROLLBACK");
+}
+
+#[test]
+fn scan_root_override_is_reflected_in_plan_hash() {
+    let f = make_fixture("override");
+    let alt = f.root.join("Alt");
+    std::fs::create_dir_all(&alt).unwrap();
+    write_file(&alt.join("alt.txt"), "alt notes");
+    let alt_str = alt.to_string_lossy().into_owned();
+    ifm_engine::scan::scan(&f.conn, Some(vec![alt_str.clone()]), None, false).unwrap();
+    ifm_engine::detect::detect(&f.conn, None).unwrap();
+    ifm_engine::analyze::analyze(&f.conn, None, None).unwrap();
+    ifm_engine::classify::classify(&f.conn, None, false, None).unwrap();
+    let plan = ifm_engine::plan::create_plan(&f.conn, None).unwrap();
+    let expected =
+        ifm_engine::config::compute_policy_hash(&[alt_str], &f.organized.to_string_lossy());
+    assert_eq!(plan["policy_hash"], expected);
+    let plan_id = plan["plan_id"].as_str().unwrap();
+    let stored = f
+        .conn
+        .query_row("SELECT policy_hash FROM scans", [], |r| {
+            r.get::<_, String>(0)
+        })
+        .unwrap();
+    assert_eq!(stored, expected);
+    let items = ifm_engine::plan::load_items(&f.conn, plan_id).unwrap();
+    assert!(
+        items
+            .iter()
+            .any(|i| i.src_path.ends_with("alt.txt") && i.action == "MOVE")
+    );
+}
+
+#[test]
+fn init_rejects_target_inside_root_and_drive_root() {
+    let f = make_fixture("init-validate");
+    let root = f.downloads.to_string_lossy().into_owned();
+    let inside = f.downloads.join("Organized").to_string_lossy().into_owned();
+    let err = ifm_engine::config::init(&f.conn, vec![root.clone()], inside).unwrap_err();
+    assert_eq!(err.code, 2);
+    let err = ifm_engine::config::init(&f.conn, vec![root], r"C:\".to_string()).unwrap_err();
+    assert_eq!(err.code, 3);
+}

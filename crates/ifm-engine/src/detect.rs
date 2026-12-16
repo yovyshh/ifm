@@ -147,6 +147,10 @@ pub fn detect(conn: &Connection, scan_id: Option<&str>) -> Result<Value, AppErro
     }
     conn.execute("UPDATE files SET project_id=NULL, status=CASE WHEN status='PROJECT_MEMBER' THEN 'INDEPENDENT' ELSE status END WHERE scan_id=?1", params![scan_id])?;
     conn.execute("DELETE FROM projects WHERE scan_id=?1", params![scan_id])?;
+    conn.execute(
+        "DELETE FROM dependency_edges WHERE scan_id=?1",
+        params![scan_id],
+    )?;
     let keys: Vec<String> = candidates.keys().cloned().collect();
     let mut out_projects = Vec::new();
     for key in &keys {

@@ -341,6 +341,28 @@ pub fn rollback(
         };
         match result {
             Ok(()) => {
+                let verified = path_exists(src) && !path_exists(dst) && {
+                    match inspect_path(src) {
+                        Ok(f) if !f.is_reparse && !f.is_dir && f.size as i64 == op.size => {
+                            match op.digest.as_deref() {
+                                Some(expected) => blake2b_256_file(src)
+                                    .map(|a| a == expected)
+                                    .unwrap_or(false),
+                                None => true,
+                            }
+                        }
+                        _ => false,
+                    }
+                };
+                if !verified {
+                    let msg = format!("reverse move verification failed for seq {}", op.seq);
+                    let _ = mark_op(conn, tx_id, op.seq, "FAILED", Some(&msg));
+                    let _ = conn.execute(
+                        "UPDATE transactions SET state='PARTIAL_ROLLBACK', error=?1 WHERE id=?2",
+                        params![msg, tx_id],
+                    );
+                    return Err(AppError::recovery(msg));
+                }
                 mark_op(conn, tx_id, op.seq, "ROLLED_BACK", None)?;
             }
             Err(e) => {

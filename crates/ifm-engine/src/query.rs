@@ -119,8 +119,12 @@ pub fn review_resolve(
     }
     let now = now_utc();
     conn.execute(
-        "UPDATE classifications SET tier=2, category=?1, subcategory=?2, rule_id='R-MANUAL-001', source='MANUAL', confidence=0.90, reason='Manual review resolution', needs_review=0, updated_at=?3 WHERE file_id=?4",
-        params![category, subcategory, now, file_id],
+        "INSERT INTO classifications(file_id, tier, category, subcategory, rule_id, source, confidence, reason, evidence_json, needs_review, created_at, updated_at)
+         VALUES(?1, 2, ?2, ?3, 'R-MANUAL-001', 'MANUAL', 0.90, 'Manual review resolution', '{}', 0, ?4, ?4)
+         ON CONFLICT(file_id) DO UPDATE SET tier=2, category=excluded.category, subcategory=excluded.subcategory,
+            rule_id='R-MANUAL-001', source='MANUAL', confidence=0.90, reason='Manual review resolution',
+            needs_review=0, updated_at=excluded.updated_at",
+        params![file_id, category, subcategory, now],
     )?;
     let changed = conn.execute(
         "UPDATE review_queue SET state='RESOLVED', resolved_at=?1, resolved_by='cli', resolution_json=?2 WHERE file_id=?3",

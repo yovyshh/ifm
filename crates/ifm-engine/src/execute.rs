@@ -162,7 +162,20 @@ pub fn apply(
         return Err(AppError::usage("apply --execute requires --yes to confirm"));
     }
     if moves.is_empty() {
-        return Ok(json!({"plan_id": plan_id, "executed": true, "moved": 0, "operations": []}));
+        conn.execute(
+            "UPDATE plans SET status='COMPLETED' WHERE id=?1 AND status='APPROVED'",
+            params![plan_id],
+        )?;
+        audit(
+            conn,
+            "cli",
+            "plan.completed_no_moves",
+            None,
+            &json!({"plan_id": plan_id}).to_string(),
+        );
+        return Ok(json!({
+            "plan_id": plan_id, "executed": true, "moved": 0, "operations": [], "state": "COMPLETED"
+        }));
     }
     // Preflight all hard conditions before the first mutation.
     let mut ops = Vec::new();

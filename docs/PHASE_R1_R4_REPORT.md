@@ -32,8 +32,16 @@ $cargo = "$env:USERPROFILE\.cargo\bin\cargo.exe"
 & $cargo build --release -p ifm-cli
 ```
 
-Result: fmt exit 0, clippy exit 0, **58 tests passed** (7 ai, 5 cli, 4 core, 4 engine unit,
-21 engine pipeline/safety, 13 platform, 4 store; doc-test totals excluded), release build exit 0.
+Result: fmt exit 0, clippy exit 0, **62 tests passed** (7 ai, 5 cli, 4 core, 4 engine unit,
+25 engine pipeline/safety, 13 platform, 4 store; doc-test totals excluded), release build exit 0.
+
+Refinements after initial R1–R4 commit: `scan --root` overrides now flow into the scan/plan
+policy hash; `detect` clears stale dependency edges; `review resolve` upserts a MANUAL
+classification even if the file had none; rollback verifies the restored source (existence,
+absence of destination, size, BLAKE2b) before marking `ROLLED_BACK`; applying a plan with zero
+MOVE items marks it `COMPLETED`; added rejection tests for tampered plan destinations, rollback
+ambiguity (both copies remain, `PARTIAL_ROLLBACK`), scan-root override policy hash, and invalid
+`init` targets (inside root or drive root).
 
 ## CLI command map
 

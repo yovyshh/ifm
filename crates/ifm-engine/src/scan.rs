@@ -72,7 +72,7 @@ pub fn scan(
         }
         None => new_id("scan"),
     };
-    let policy_hash = cfg.policy_hash.clone();
+    let policy_hash = crate::config::compute_policy_hash(&roots, &cfg.target_root);
     let started = now_utc();
     conn.execute_batch("BEGIN IMMEDIATE")?;
     let outcome = (|| -> Result<Value, AppError> {
