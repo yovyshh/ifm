@@ -2,7 +2,8 @@
 
 use std::mem::size_of;
 
-use windows_sys::Win32::System::SystemInformation::{GetVersionExW, OSVERSIONINFOW};
+use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
+use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 
 /// Operating system information reported by the doctor command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,8 +24,8 @@ pub fn platform_info() -> PlatformInfo {
         dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
         ..Default::default()
     };
-    let ok = unsafe { GetVersionExW(&mut info) };
-    let (release, version) = if ok != 0 {
+    let status = unsafe { RtlGetVersion(&mut info) };
+    let (release, version) = if status == 0 {
         (
             format!("{}.{}", info.dwMajorVersion, info.dwMinorVersion),
             format!(
@@ -61,5 +62,16 @@ mod tests {
         let info = platform_info();
         assert_eq!(info.system, "Windows");
         assert!(!info.machine.is_empty());
+    }
+
+    #[test]
+    fn reports_real_nt_version() {
+        let info = platform_info();
+        assert_eq!(info.release, "10.0");
+        assert!(
+            info.version.starts_with("10.0."),
+            "version: {}",
+            info.version
+        );
     }
 }
