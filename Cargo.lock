@@ -73,6 +73,18 @@ name = "ifm-core"
 version = "0.0.0"
 
 [[package]]
+name = "ifm-engine"
+version = "0.0.0"
+dependencies = [
+ "ifm-ai",
+ "ifm-core",
+ "ifm-platform",
+ "ifm-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ifm-platform"
 version = "0.0.0"
 dependencies = [

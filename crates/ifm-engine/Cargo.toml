@@ -1,0 +1,21 @@
+[package]
+name = "ifm-engine"
+description = "Headless core engine and diagnostics for ifm."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+ifm-ai = { path = "../ifm-ai" }
+ifm-core = { path = "../ifm-core" }
+ifm-platform = { path = "../ifm-platform" }
+ifm-store = { path = "../ifm-store" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true
