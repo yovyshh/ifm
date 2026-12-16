@@ -1,7 +1,0 @@
-# Phase 0 core runtime dependencies for ifm.
-# Exact resolved versions are captured in requirements.lock after installation.
-httpx>=0.28
-Pillow>=12.0
-pywin32>=311; sys_platform == "win32"
-PyYAML>=6.0
-tomli-w>=1.0

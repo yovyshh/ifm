@@ -1,4 +1,0 @@
-# Phase 5 UI dependencies. NOT installed during Phase 0.
-# Install only when the 7-section PySide6 UI phase starts.
-PySide6==6.12.1
-pytest-qt
