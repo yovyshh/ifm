@@ -22,7 +22,7 @@ Do not load the whole `docs/` tree. Do not start the UI before the headless core
 2. **Plan the proof.** List the tests that will prove the change, including at least one failure-path test.
 3. **Implement core first.** Keep business logic, persistence, and filesystem mutation in the headless core. The CLI and UI must call the core; they must not duplicate it.
 4. **Protect the filesystem.** Analysis is read-only. Mutation requires an explicit `--execute` path, a committed journal row before the first change, and verification after execution. Never test against real user data.
-5. **Run focused checks.** Use the project `.venv` explicitly. Run the smallest relevant `pytest` selection first, then the full suite if the phase gate requires it. Run `ruff` and `mypy` on touched modules.
+5. **Run focused checks.** Use the Cargo workspace at the project root (`cargo` at `C:\Users\Windows 11 Pro\.cargo\bin\`). Run the smallest relevant `cargo test -p <crate> <filter>` selection first, then `cargo test --workspace` if the phase gate requires it. Run `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings`.
 6. **Update docs in the same change** if a command, schema, state name, category, tier, or config key changed.
 7. **Stop at the phase gate.** Do not begin the next phase without the user's confirmation.
 

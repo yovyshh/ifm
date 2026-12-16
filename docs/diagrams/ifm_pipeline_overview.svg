@@ -63,7 +63,7 @@
 
   <!-- UI Card -->
   <rect x="962" y="142" width="876" height="72" rx="10" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.8" filter="url(#shadow)" />
-  <text x="984" y="168" class="sans card-title">7-Section PySide6 UI (<tspan class="mono" fill="#1D4ED8">ifm-ui</tspan>)</text>
+  <text x="984" y="168" class="sans card-title">7-Section Tauri v2 UI (<tspan class="mono" fill="#1D4ED8">ifm-ui</tspan>)</text>
   <text x="984" y="191" class="sans body-txt">Overview · File Inventory · Project Detection · Dependency Graph · Organization Plan · Execution History · Settings</text>
   <rect x="1676" y="152" width="144" height="24" rx="6" fill="#DBEAFE" />
   <text x="1748" y="168" text-anchor="middle" class="sans badge-txt" fill="#1E40AF">Review &amp; Approve Only</text>
@@ -76,7 +76,7 @@
 
   <!-- ==================== LAYER 2: HEADLESS CORE ENGINE ==================== -->
   <rect x="60" y="276" width="1800" height="504" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
-  <text x="82" y="300" class="sans layer-tag" fill="#334155">LAYER 2 · HEADLESS CORE ENGINE (<tspan class="mono">ifm.core</tspan>)</text>
+  <text x="82" y="300" class="sans layer-tag" fill="#334155">LAYER 2 · HEADLESS CORE ENGINE (<tspan class="mono">ifm-engine</tspan>)</text>
 
   <!-- Left Zone: Read-Only Analysis -->
   <rect x="82" y="314" width="1095" height="448" rx="12" fill="#F0FDFA" stroke="#14B8A6" stroke-width="2" />
@@ -86,8 +86,8 @@
   <rect x="104" y="356" width="328" height="172" rx="10" fill="#FFFFFF" stroke="#2DD4BF" stroke-width="1.8" filter="url(#shadow)" />
   <rect x="104" y="356" width="328" height="32" rx="10" fill="#0D9488" />
   <text x="120" y="377" class="sans badge-txt" fill="#FFFFFF">P1–P3 · SCOPE, SCAN &amp; INVENTORY</text>
-  <text x="120" y="408" class="sans card-sub">Modules: <tspan class="mono">config, scanner, fs_read</tspan></text>
-  <text x="120" y="432" class="sans body-txt">• Streaming <tspan class="mono">os.scandir</tspan> + <tspan class="mono">lstat</tspan> (5k batches)</text>
+  <text x="120" y="408" class="sans card-sub">Crates: <tspan class="mono">ifm-core, ifm-engine, ifm-platform</tspan></text>
+  <text x="120" y="432" class="sans body-txt">• Streaming <tspan class="mono">Win32 enumeration</tspan> + <tspan class="mono">lstat</tspan> (5k batches)</text>
   <text x="120" y="454" class="sans body-txt">• Reparse/junction non-traversal (<tspan class="mono">SF-06</tspan>)</text>
   <text x="120" y="476" class="sans body-txt">• OneDrive placeholders never hydrated</text>
   <text x="120" y="498" class="sans body-txt">• Hard-blocked OS paths &amp; exclusions</text>
@@ -213,7 +213,7 @@
   <text x="460" y="804" text-anchor="middle" class="sans badge-txt" fill="#3730A3">Catalog State (SQLite Only)</text>
 
   <rect x="980" y="788" width="200" height="24" rx="12" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1" />
-  <text x="1080" y="804" text-anchor="middle" class="sans badge-txt" fill="#334155">fs_read (Metadata Only)</text>
+  <text x="1080" y="804" text-anchor="middle" class="sans badge-txt" fill="#334155">Read-only (Metadata Only)</text>
 
   <rect x="1205" y="806" width="180" height="24" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1" />
   <text x="1295" y="822" text-anchor="middle" class="sans badge-txt" fill="#3730A3">Tx Journal &amp; Audit</text>
@@ -234,7 +234,7 @@
   <rect x="990" y="838" width="870" height="196" rx="14" fill="#F1F5F9" stroke="#64748B" stroke-width="2" filter="url(#shadow)" />
   <text x="1014" y="866" class="sans layer-tag" fill="#334155">OS &amp; STORAGE LAYER · WINDOWS 11 x64 NTFS</text>
   <text x="1014" y="894" class="sans card-title">Windows 11 Filesystem (<tspan class="mono" fill="#0F766E">fs_read</tspan> vs <tspan class="mono" fill="#047857">fs_mutate</tspan>)</text>
-  <text x="1014" y="924" class="sans body-txt"><tspan font-weight="700">Read-Only (<tspan class="mono">fs_read</tspan>):</tspan> <tspan class="mono">os.scandir</tspan>, <tspan class="mono">lstat</tspan>, Win32 reparse/cloud flags, volume serial &amp; file index</text>
+  <text x="1014" y="924" class="sans body-txt"><tspan font-weight="700">Read-Only (<tspan class="mono">fs_read</tspan>):</tspan> <tspan class="mono">Win32 enumeration</tspan>, <tspan class="mono">lstat</tspan>, Win32 reparse/cloud flags, volume serial &amp; file index</text>
   <text x="1014" y="950" class="sans body-txt"><tspan font-weight="700">Mutation (<tspan class="mono">fs_mutate</tspan>):</tspan> Restricted strictly to <tspan class="mono">executor</tspan> &amp; <tspan class="mono">rollback</tspan> with valid <tspan class="mono">ExecutionToken</tspan></text>
   <text x="1014" y="976" class="sans body-txt"><tspan font-weight="700">Edge Safety:</tspan> Extended <tspan class="mono">\\?\</tspan> long paths (&gt;240 chars) · Non-traversal of junctions · Reserved-name checks</text>
   <text x="1014" y="1002" class="sans body-txt"><tspan font-weight="700">Multi-Drive:</tspan> SSD (<tspan class="mono">C:</tspan>) &amp; External HDD (<tspan class="mono">D:\Organized</tspan>) · Volume identity + 10% headroom preflight</text>

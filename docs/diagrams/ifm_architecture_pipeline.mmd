@@ -8,14 +8,14 @@ flowchart TB
 
     subgraph L1["Interface layer - thin clients"]
         CLI["ifm CLI<br/>headless, --json, exit codes 0-10"]
-        UI["PySide6 UI<br/>exactly 7 sections"]
+        UI["Tauri v2 UI<br/>exactly 7 sections"]
     end
 
-    SVC["core.service<br/>facade: one method per workflow"]
+    SVC["ifm-engine<br/>service facade: one method per workflow"]
 
     subgraph L2["Read-only analysis lane - P1 to P9 - DB writes only, never user files"]
         P1["P1 Scope and policy<br/>roots, exclusions, policy_hash"]
-        P2["P2 Scan<br/>os.scandir + lstat<br/>no reparse traversal, no cloud hydration"]
+        P2["P2 Scan<br/>Win32 enumerate + lstat<br/>no reparse traversal, no cloud hydration"]
         P3["P3 Inventory<br/>path + path_norm, volume_serial, file_id"]
         P4["P4 Project and installed_bundle detection<br/>PROTECTED / PROJECT_MEMBER"]
         P5["P5 Dependency adapters<br/>discovered / not_inspected / confidence / blind_spots"]
