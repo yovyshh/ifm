@@ -72,6 +72,29 @@ fn parse_models_body(body: &str) -> Result<Vec<String>, String> {
         .collect())
 }
 
+fn decode_chunked(mut input: &[u8]) -> Result<Vec<u8>, String> {
+    let malformed = || "malformed chunked response".to_string();
+    let mut out = Vec::new();
+    loop {
+        let line_end = input
+            .windows(2)
+            .position(|window| window == b"\r\n")
+            .ok_or_else(malformed)?;
+        let line = std::str::from_utf8(&input[..line_end]).map_err(|_| malformed())?;
+        let size_text = line.split(';').next().unwrap_or("").trim();
+        let size = usize::from_str_radix(size_text, 16).map_err(|_| malformed())?;
+        input = &input[line_end + 2..];
+        if size == 0 {
+            return Ok(out);
+        }
+        if input.len() < size + 2 || &input[size..size + 2] != b"\r\n" {
+            return Err(malformed());
+        }
+        out.extend_from_slice(&input[..size]);
+        input = &input[size + 2..];
+    }
+}
+
 /// Probe an Ollama `/api/tags` endpoint.
 ///
 /// Only `http://127.0.0.1:<port><path>` URLs are allowed; all other URLs are
@@ -99,12 +122,29 @@ pub fn probe_ollama(url: &str, timeout: Duration) -> OllamaProbe {
     if let Err(err) = limited.read_to_end(&mut buf) {
         return failed(url, format!("read failed: {err}"));
     }
-    let text = match String::from_utf8(buf) {
-        Ok(text) => text,
+    let Some(sep) = buf.windows(4).position(|window| window == b"\r\n\r\n") else {
+        return failed(url, "malformed HTTP response");
+    };
+    let head = match String::from_utf8(buf[..sep].to_vec()) {
+        Ok(head) => head,
         Err(_) => return failed(url, "response is not UTF-8"),
     };
-    let Some((head, body)) = text.split_once("\r\n\r\n") else {
-        return failed(url, "malformed HTTP response");
+    let raw_body = &buf[sep + 4..];
+    let chunked = head.lines().any(|line| {
+        let lower = line.to_ascii_lowercase();
+        lower.starts_with("transfer-encoding:") && lower.contains("chunked")
+    });
+    let body_bytes = if chunked {
+        match decode_chunked(raw_body) {
+            Ok(decoded) => decoded,
+            Err(err) => return failed(url, err),
+        }
+    } else {
+        raw_body.to_vec()
+    };
+    let body = match String::from_utf8(body_bytes) {
+        Ok(body) => body,
+        Err(_) => return failed(url, "response is not UTF-8"),
     };
     let status_line = head.lines().next().unwrap_or("");
     let Some(code) = status_line.split_whitespace().nth(1) else {
@@ -113,7 +153,7 @@ pub fn probe_ollama(url: &str, timeout: Duration) -> OllamaProbe {
     if code != "200" {
         return failed(url, format!("HTTP status {code}"));
     }
-    match parse_models_body(body) {
+    match parse_models_body(&body) {
         Ok(models) => OllamaProbe {
             url: url.to_string(),
             reachable: true,
@@ -200,6 +240,35 @@ mod tests {
         handle.join().unwrap();
         assert!(probe.reachable, "error: {:?}", probe.error);
         assert_eq!(probe.url, url);
+        assert_eq!(
+            probe.models,
+            vec!["qwen3.5:9b".to_string(), "llama3:8b".to_string()]
+        );
+        assert!(probe.error.is_none());
+    }
+
+    #[test]
+    fn probes_chunked_ollama_response() {
+        let body = r#"{"models":[{"name":"qwen3.5:9b"},{"name":"llama3:8b"}]}"#;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{}\r\n0\r\n\r\n",
+            body.len(),
+            body
+        );
+        let handle = thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf);
+                let _ = stream.write_all(response.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/api/tags");
+        let probe = probe_ollama(&url, Duration::from_secs(2));
+        handle.join().unwrap();
+        assert!(probe.reachable, "error: {:?}", probe.error);
         assert_eq!(
             probe.models,
             vec!["qwen3.5:9b".to_string(), "llama3:8b".to_string()]

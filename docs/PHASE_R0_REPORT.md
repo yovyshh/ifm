@@ -31,13 +31,13 @@
 |---|---|---|
 | Formatting | `cargo fmt --all -- --check` | **PASS** — exit 0 |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` | **PASS** — exit 0 |
-| Tests | `cargo test --workspace` | **PASS** — 23 passed, 0 failed |
+| Tests | `cargo test --workspace` | **PASS** — 24 passed, 0 failed |
 | Doctor JSON | `cargo run -p ifm-cli -- doctor --json` | **PASS** — exit 0, parseable JSON |
 | Doctor human | `cargo run -p ifm-cli -- doctor` | **PASS** — exit 0, readable report |
 | Read-only | `doctor_is_read_only` integration test | **PASS** — nonexistent `LOCALAPPDATA` stays absent |
 
-Test breakdown: `ifm-core` 4, `ifm-store` 2, `ifm-platform` 6, `ifm-ai` 6, `ifm-engine` 1,
-`ifm-cli` integration 4 = **23 passed**.
+Test breakdown: `ifm-core` 4, `ifm-store` 2, `ifm-platform` 6, `ifm-ai` 7, `ifm-engine` 1,
+`ifm-cli` integration 4 = **24 passed**.
 
 ## 3. Toolchain and observed environment
 
@@ -45,8 +45,8 @@ Test breakdown: `ifm-core` 4, `ifm-store` 2, `ifm-platform` 6, `ifm-ai` 6, `ifm-
 - SQLite 3.50.2 (bundled `rusqlite`).
 - Windows 11 Pro `10.0.26300` AMD64.
 - GPU: NVIDIA GeForce RTX 5070, 12227 MiB, driver 610.88.
-- Ollama: API not reachable (`reachable: false`); endpoint remains
-  `http://127.0.0.1:11434/api/tags`.
+- Ollama: API reachable at `http://127.0.0.1:11434/api/tags` (5 models reported);
+  HTTP/1.1 chunked responses are decoded by `ifm-ai`.
 - Default DB path reported only:
   `C:\Users\Windows 11 Pro\AppData\Local\ifm\ifm.db` (not created).
 
