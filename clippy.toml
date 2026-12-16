@@ -1,0 +1,9 @@
+disallowed-methods = [
+    { path = "std::fs::remove_file", reason = "ifm never deletes user files; see SAFETY.md" },
+    { path = "std::fs::remove_dir", reason = "ifm never deletes user files; see SAFETY.md" },
+    { path = "std::fs::remove_dir_all", reason = "ifm never deletes user files; see SAFETY.md" },
+    { path = "std::fs::rename", reason = "replaces existing files; use the executor/rollback layer" },
+    { path = "std::fs::copy", reason = "replaces existing files; use the executor/rollback layer" },
+    { path = "std::fs::write", reason = "ifm never writes user files" },
+    { path = "std::fs::File::create", reason = "empties existing files; ifm never writes user files" },
+]
