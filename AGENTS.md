@@ -4,18 +4,18 @@ This file is binding for every human or AI agent contributing to `FILEMANAGER`.
 Read [`README.md`](README.md), [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), and
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before editing code.
 
-**Current state:** Phase R0 complete. The specification and architecture docs are the accepted
-Rust baseline, the Cargo workspace builds cleanly, and the only application code is the
-read-only `ifm doctor` diagnostic across the initial crates (`ifm-core`, `ifm-store`,
-`ifm-platform`, `ifm-ai`, `ifm-engine`, `ifm-cli`). See
-[`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md) for verified gate results.
-
-Phase R1 (SQLite WAL layer, scanner, project detector) is next and not yet started. Follow the
-approved design in
+**Current state:** R0 and the headless R1–R4 vertical slice are complete: SQLite WAL schema
+(`ifm-store`), reparse-safe scanner/project detector/static analyzer/Tier 1–2 classifier,
+deterministic planner, approval, write-ahead executor, verify, rollback, and the full `ifm`
+CLI (`init`, `scan`, `detect`, `analyze`, `classify`, `plan`, `preview`, `approve`, `apply`,
+`rollback`, `verify`, `status`, `history`, `review`). See
+[`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md),
+[`docs/PHASE_R1_R4_REPORT.md`](docs/PHASE_R1_R4_REPORT.md), and the kickoff assumptions in
+that report (config in SQLite `settings`, inventory-and-hold semantics, deterministic
+`name__ifm-<hash8>` collisions, AI disabled). R5 Tauri UI and deeper adapters/AI remain next.
+Follow the approved design in
 [`docs/superpowers/specs/2026-12-16-rust-rewrite-design.md`](docs/superpowers/specs/2026-12-16-rust-rewrite-design.md)
-and the open decisions/defaults recorded in
-[`docs/ROADMAP.md`](docs/ROADMAP.md#9-decisions-required-before-phase-1-coding); if an open
-decision is unanswered, record the assumption in the phase kickoff note before coding.
+and open decisions in [`docs/ROADMAP.md`](docs/ROADMAP.md#9-decisions-required-before-phase-1-coding).
 
 ---
 

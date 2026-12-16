@@ -1,8 +1,11 @@
 # Intelligent File Manager (`ifm`)
 
-**Status:** Phase R0 complete (Rust workspace + safety lints + read-only `ifm doctor` CLI; see
-[`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md)). Phase R1 (SQLite WAL store, scanner,
-project detector) is next.  
+**Status:** R0 and the headless R1–R4 pipeline slice are complete (SQLite WAL catalog,
+reparse-safe scanner, project detector, static dependency analyzer, Tier 1/2 classifier,
+deterministic planner, approve, write-ahead executor, verify, and rollback).
+See [`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md) and
+[`docs/PHASE_R1_R4_REPORT.md`](docs/PHASE_R1_R4_REPORT.md). R5 Tauri UI and deeper R2/R3
+adapters/AI remain planned next.  
 **Target platform:** Windows 11 x64 (local-first, single-user)  
 **Implementation language:** Rust (edition 2024, MSRV 1.85)
 
@@ -148,7 +151,7 @@ The full crate boundaries, adapter contract, schema, CLI map, and UI layout are 
 
 ---
 
-## 4.1 Quickstart (R0)
+## 4.1 Quickstart (headless pipeline)
 
 ```powershell
 # Build, test, lint from the workspace root
@@ -157,13 +160,41 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
+# Release executable
+cargo build --release -p ifm-cli
+.\target\release\ifm.exe doctor --json
+
 # Read-only environment diagnostics
 cargo run -p ifm-cli -- doctor
 cargo run -p ifm-cli -- doctor --json
 ```
 
+Full synthetic pipeline (use disposable test folders, never real data):
+
+```powershell
+$ifm = ".\target\release\ifm.exe"
+$db = "$env:TEMP\ifm-demo.db"   # or --db path you choose
+& $ifm --db $db init --root C:\Temp\ifm-demo\Downloads --target C:\Temp\ifm-demo\Organized --json
+& $ifm --db $db scan --json
+& $ifm --db $db detect --json
+& $ifm --db $db analyze --json
+& $ifm --db $db classify --json
+& $ifm --db $db plan --json
+& $ifm --db $db preview --plan <plan_id> --json
+& $ifm --db $db approve --plan <plan_id> --yes --json
+& $ifm --db $db apply --plan <plan_id> --json                 # preview only
+& $ifm --db $db apply --plan <plan_id> --execute --yes --json # performs moves
+& $ifm --db $db verify --tx <tx_id> --json
+& $ifm --db $db rollback --tx <tx_id> --execute --yes --json
+& $ifm --db $db status --json
+& $ifm --db $db history --json
+& $ifm --db $db review list --json
+& $ifm --db $db review resolve --file-id <id> --category Documents --subcategory Data --json
+```
+
 If `cargo` is not on `PATH`, use its full path:
-`& "$env:USERPROFILE\.cargo\bin\cargo.exe" <command>`.
+`& "$env:USERPROFILE\.cargo\bin\cargo.exe" <command>`. The release binary is
+`target\release\ifm.exe` (~1.9 MB).
 
 ---
 
