@@ -635,4 +635,26 @@ mod tests {
         assert!(APP_JS.contains("recovery_required"));
         assert!(APP_JS.contains("document.hidden"));
     }
+
+    #[test]
+    fn test_ui_organizer_busy_status_survives_loaders() {
+        for needle in [
+            "function organizerBusyLabel()",
+            "function setIdleBusy()",
+            "return \"Scanning files...\";",
+            "return \"Review and confirm...\";",
+            "return \"Approving plan...\";",
+            "return \"Moving files...\";",
+            "setBusy(organizerBusyLabel() || label);",
+        ] {
+            assert!(
+                APP_JS.contains(needle),
+                "missing organizer busy status guard: {needle}"
+            );
+        }
+        assert!(
+            APP_JS.matches("setIdleBusy();").count() >= 2,
+            "runLoader and test-AI finalizers must restore organizer busy status"
+        );
+    }
 }

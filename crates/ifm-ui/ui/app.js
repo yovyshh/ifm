@@ -439,6 +439,24 @@
     document.body.classList.toggle("is-busy", busy);
   }
 
+  function organizerBusyLabel() {
+    const org = state.organizer;
+    if (!org || !org.busy) return "";
+    if (org.phase === "preparing") return "Scanning files...";
+    if (org.phase === "awaiting-confirm") return "Review and confirm...";
+    if (org.phase === "approving") return "Approving plan...";
+    if (org.phase === "moving") return "Moving files...";
+    return "Organizing files...";
+  }
+
+  function setIdleBusy() {
+    if (organizerBusyLabel()) {
+      setBusy(organizerBusyLabel());
+      return;
+    }
+    setBusy("Ready");
+  }
+
   const pendingLoads = new Set();
   let loadFailed = false;
 
@@ -446,7 +464,7 @@
     const token = { label };
     pendingLoads.add(token);
     if (pendingLoads.size === 1) loadFailed = false;
-    setBusy(label);
+    setBusy(organizerBusyLabel() || label);
     try {
       await work();
     } catch (e) {
@@ -457,9 +475,9 @@
       if (loadFailed) {
         setBusy("Error");
       } else if (pendingLoads.size === 0) {
-        setBusy("Ready");
+        setIdleBusy();
       } else {
-        setBusy(Array.from(pendingLoads).pop().label);
+        setBusy(organizerBusyLabel() || Array.from(pendingLoads).pop().label);
       }
       if (pendingLoads.size === 0) loadFailed = false;
     }
@@ -1863,7 +1881,7 @@
 
   $("btn-test-ai").addEventListener("click", async () => {
     try {
-      setBusy("Testing local Ollama model...");
+      setBusy(organizerBusyLabel() || "Testing local Ollama model...");
       const model = $("set-ai-model").value || null;
       const res = await invoke("cmd_models_test", { model });
       $("settings-output").textContent = JSON.stringify(res, null, 2);
@@ -1872,7 +1890,7 @@
       $("settings-output").textContent = String(e);
       showToast(String(e), true);
     } finally {
-      setBusy("Ready");
+      setIdleBusy();
     }
   });
 
