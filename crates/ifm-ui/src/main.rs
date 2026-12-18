@@ -587,4 +587,52 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn test_ui_organizer_flow_and_live_progress_hooks() {
+        for needle in [
+            "function outcomeForItem(",
+            "function humanStatus(",
+            "function humanTxState(",
+            "function renderOrganizerHome(",
+            "function renderPlanOutcomes(",
+            "function renderMovingRows(",
+            "function updateMovingRows(",
+            "function renderOrganizerResult(",
+            "function hydrateLastOutcome(",
+            "function organizeFiles(",
+            "function pollOrganizerProgress(",
+            "function stopOrganizerPolling(",
+            "function operationLabel(",
+            "cmd_tx_progress",
+            "allowHighRisk: false",
+            "Part of a project — left untouched",
+            "Needed by a project — left untouched",
+            "[KEPT]",
+            "Needs your review — not moved",
+            "Duplicate — report only, not moved",
+            "Not started — no files moved",
+            "Result unknown — check Execution History before retrying.",
+        ] {
+            assert!(
+                APP_JS.contains(needle),
+                "missing organizer JS hook: {needle}"
+            );
+        }
+        for removed in [
+            "btn-run-analysis",
+            "btn-open-approve",
+            "btn-rebuild-plan",
+            "btn-preview-apply",
+            "btn-execute-apply",
+        ] {
+            assert!(
+                !APP_JS.contains(removed),
+                "old manual handler must be gone: {removed}"
+            );
+        }
+        assert!(APP_JS.contains("approval-dialog"));
+        assert!(APP_JS.contains("recovery_required"));
+        assert!(APP_JS.contains("document.hidden"));
+    }
 }

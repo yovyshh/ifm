@@ -901,11 +901,17 @@ dialog.modal::backdrop {
 }
 
 /* Simplified organizer home */
-.organizer-hero {
-  margin-bottom: 18px;
-  padding: 20px 22px;
-  border-color: var(--border-strong);
+#section-overview.active {
+  display: flex;
+  flex-direction: column;
 }
+.organizer-hero { order: 1; margin-bottom: 18px; padding: 20px 22px; border-color: var(--border-strong); }
+#org-result { order: 2; }
+#org-activity { order: 3; }
+.org-stats { order: 4; }
+.org-kept-panel { order: 5; }
+#overview-technical { order: 6; }
+.pixel-stage[data-pixel-state="idle"] { display: none; }
 .organizer-eyebrow {
   font-family: var(--mono);
   font-size: 10px;
