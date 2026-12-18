@@ -378,6 +378,21 @@ mod tests {
     }
 
     #[test]
+    fn test_ui_ascii_theme_hooks_present() {
+        assert!(
+            INDEX_HTML.contains("<pre id=\"ascii-art\" class=\"ascii-art\" aria-hidden=\"true\">")
+        );
+        assert_eq!(INDEX_HTML.matches("class=\"nav-icon\"").count(), 7);
+        assert!(!INDEX_HTML.contains("<svg class=\"nav-icon\""));
+        assert!(STYLES_CSS.contains("--accent: #c8f56a"));
+        assert!(STYLES_CSS.contains("radial-gradient"));
+        assert!(STYLES_CSS.contains(".card::before"));
+        assert!(STYLES_CSS.contains("ascii-ink-3"));
+        assert!(STYLES_CSS.contains("caret-blink"));
+        assert!(STYLES_CSS.contains("prefers-reduced-motion: reduce"));
+    }
+
+    #[test]
     fn test_ui_motion_guards_and_reduced_motion() {
         assert!(APP_JS.contains("window.gsap"));
         assert!(APP_JS.contains("prefers-reduced-motion"));
