@@ -77,7 +77,7 @@
  .  . :+*########*+:  .  .  
     .  :+*#......#*+:  .    
   .   .:+*########*+:   .   
-   .  . :+********+: .  .   
+   .  . :+*#......#*+:  .   
   .  .   .:::::::.   .  .   
     .    .   .   .    .     </pre>
         <span class="ascii-caption">// order from chaos<span class="ascii-caret">_</span></span>
@@ -99,63 +99,132 @@
         <header class="section-header">
           <div>
             <h1>Overview</h1>
-            <p class="muted">Read-only analysis summary, disk headroom, and pipeline controls.</p>
-          </div>
-          <div class="actions">
-            <label class="checkbox-inline" title="Opt-in localhost Ollama Tier 3 for ambiguous files">
-              <input type="checkbox" id="chk-use-ai" />
-              Use Local AI (Ollama)
-            </label>
-            <button type="button" id="btn-run-analysis" class="btn btn-primary">Run Analysis &amp; Build Plan</button>
-            <button type="button" id="btn-refresh-all" class="btn">Refresh</button>
+            <p class="muted">Your one-click organizer — scan, review, and move safely.</p>
           </div>
         </header>
 
-        <div id="scan-stage" class="panel pixel-stage" data-pixel-kind="scan" data-pixel-state="idle">
-          <div class="pixel-stage-head">
-            <h2>Scan Matrix</h2>
-            <span id="scan-stage-label" class="pixel-label" role="status" aria-live="polite">Scanner idle</span>
-          </div>
-          <div class="pixel-viewport" aria-hidden="true">
-            <div id="scan-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
-            <span class="pixel-beam"></span>
-          </div>
-          <div id="scan-progress" class="pixel-bar" aria-hidden="true"></div>
-        </div>
-
-        <div class="cards-grid">
-          <div class="card">
-            <div class="card-label">Inventoried Files</div>
-            <div id="stat-files" class="card-value">0</div>
-            <div id="stat-bytes" class="muted-small">0 B</div>
-          </div>
-          <div class="card">
-            <div class="card-label">Protected Projects</div>
-            <div id="stat-projects" class="card-value">0</div>
-            <div id="stat-edges" class="muted-small">0 dependency edges</div>
-          </div>
-          <div class="card">
-            <div class="card-label">Needs Manual Review</div>
-            <div id="stat-review" class="card-value">0</div>
-            <div class="muted-small">Held safely until resolved</div>
-          </div>
-          <div class="card">
-            <div class="card-label">Latest Plan</div>
-            <div id="stat-plan-status" class="card-value">None</div>
-            <div id="stat-plan-id" class="muted-small mono">—</div>
+        <div class="organizer-hero panel">
+          <div class="organizer-eyebrow">// organizer</div>
+          <h2 id="org-headline">Loading…</h2>
+          <p id="org-subcopy" class="muted">Checking your folders…</p>
+          <div class="actions organizer-actions">
+            <button type="button" id="btn-organize" class="btn btn-primary btn-organize">Organize Files</button>
+            <button type="button" id="btn-org-recovery" class="btn hidden">Review recovery</button>
+            <button type="button" id="btn-refresh-all" class="btn">Refresh</button>
           </div>
         </div>
 
-        <div class="split-grid">
+        <div id="org-result" class="panel org-result hidden" role="status" aria-live="polite">
+          <h2 id="org-result-title"></h2>
+          <p id="org-result-detail" class="muted"></p>
+          <div class="actions">
+            <button type="button" id="org-result-action" class="btn hidden">Open Execution History</button>
+          </div>
+        </div>
+
+        <div class="org-stats" aria-label="What will happen to your files">
+          <div class="panel org-stat org-stat-move">
+            <div id="org-stat-move-label" class="org-stat-label">Will move</div>
+            <div id="org-stat-move" class="org-stat-value">—</div>
+            <div class="muted-small">Files ready to sort into folders</div>
+          </div>
+          <div class="panel org-stat org-stat-keep">
+            <div class="org-stat-label">Kept untouched</div>
+            <div id="org-stat-keep" class="org-stat-value">—</div>
+            <div class="muted-small">Projects and dependencies stay in place</div>
+          </div>
+          <div class="panel org-stat org-stat-review">
+            <div class="org-stat-label">Needs review</div>
+            <div id="org-stat-review" class="org-stat-value">—</div>
+            <div class="muted-small">Nothing moves until you decide</div>
+          </div>
+          <div class="panel org-stat org-stat-duplicate">
+            <div class="org-stat-label">Duplicates</div>
+            <div id="org-stat-duplicate" class="org-stat-value">—</div>
+            <div class="muted-small">Report only — not moved</div>
+          </div>
+        </div>
+
+        <div class="panel org-kept-panel">
+          <h2>Kept untouched</h2>
+          <p class="muted">Marked <span class="outcome-marker">[KEPT]</span> files stay where they are — project and dependency files are never moved.</p>
+          <div id="org-kept-list" class="org-kept-list"></div>
+        </div>
+
+        <div id="org-activity" class="org-activity">
+          <div id="scan-stage" class="panel pixel-stage" data-pixel-kind="scan" data-pixel-state="idle">
+            <div class="pixel-stage-head">
+              <h2>Scan Matrix</h2>
+              <span id="scan-stage-label" class="pixel-label" role="status" aria-live="polite">Scanner idle</span>
+            </div>
+            <div class="pixel-viewport" aria-hidden="true">
+              <div id="scan-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
+              <span class="pixel-beam"></span>
+            </div>
+            <div id="scan-progress" class="pixel-bar" aria-hidden="true"></div>
+          </div>
+
+          <div id="exec-stage" class="panel pixel-stage" data-pixel-kind="exec" data-pixel-state="idle">
+            <div class="pixel-stage-head">
+              <h2>Execution Matrix</h2>
+              <span id="exec-stage-label" class="pixel-label" role="status" aria-live="polite">Execution idle</span>
+            </div>
+            <div class="pixel-viewport" aria-hidden="true">
+              <div id="exec-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
+              <span class="pixel-beam"></span>
+            </div>
+            <div id="exec-progress" class="pixel-bar" aria-hidden="true"></div>
+          </div>
+
+          <div id="moving-panel" class="panel moving-panel hidden">
+            <div class="moving-head">
+              <h2>Moving files</h2>
+              <span id="moving-summary" class="moving-summary muted-small">Waiting…</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Destination</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="moving-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <details id="overview-technical" class="panel organizer-details">
+          <summary>Technical details</summary>
+          <div class="cards-grid">
+            <div class="card">
+              <div class="card-label">Inventoried Files</div>
+              <div id="stat-files" class="card-value">0</div>
+              <div id="stat-bytes" class="muted-small">0 B</div>
+            </div>
+            <div class="card">
+              <div class="card-label">Protected Projects</div>
+              <div id="stat-projects" class="card-value">0</div>
+              <div id="stat-edges" class="muted-small">0 dependency edges</div>
+            </div>
+            <div class="card">
+              <div class="card-label">Needs Manual Review</div>
+              <div id="stat-review" class="card-value">0</div>
+              <div class="muted-small">Held safely until resolved</div>
+            </div>
+            <div class="card">
+              <div class="card-label">Latest Plan</div>
+              <div id="stat-plan-status" class="card-value">None</div>
+              <div id="stat-plan-id" class="muted-small mono">—</div>
+            </div>
+          </div>
           <div class="panel">
             <h2>Status Breakdown</h2>
             <div id="overview-status-breakdown" class="kv-list"></div>
           </div>
-          <div class="panel">
-            <h2>Drives &amp; Local Environment</h2>
-            <div id="overview-env" class="kv-list"></div>
-          </div>
-        </div>
+        </details>
       </section>
 
       <!-- 2. File Inventory -->
@@ -163,18 +232,18 @@
         <header class="section-header">
           <div>
             <h1>File Inventory</h1>
-            <p class="muted">SQL-backed paginated view of inventoried files (read-only).</p>
+            <p class="muted">Every inventoried file, its plain-language outcome, and why it stays or moves.</p>
           </div>
           <div class="actions">
             <input id="inv-search" type="search" placeholder="Filter by path..." aria-label="Filter files by path" />
             <select id="inv-status" aria-label="Filter by status">
-              <option value="ALL">All Statuses</option>
-              <option value="INDEPENDENT">INDEPENDENT</option>
-              <option value="PROJECT_MEMBER">PROJECT_MEMBER</option>
-              <option value="DEPENDENCY_TARGET">DEPENDENCY_TARGET</option>
-              <option value="PROTECTED">PROTECTED</option>
-              <option value="REVIEW">REVIEW</option>
-              <option value="DUPLICATE">DUPLICATE</option>
+              <option value="ALL">All files</option>
+              <option value="INDEPENDENT">[MOVE] Ready to organize</option>
+              <option value="PROJECT_MEMBER">[KEPT] Project file</option>
+              <option value="DEPENDENCY_TARGET">[KEPT] Dependency</option>
+              <option value="PROTECTED">[KEPT] Protected</option>
+              <option value="REVIEW">[REVIEW] Needs review</option>
+              <option value="DUPLICATE">[DUP] Duplicate</option>
             </select>
             <button type="button" id="btn-inv-search" class="btn">Filter</button>
           </div>
@@ -207,7 +276,7 @@
         <header class="section-header">
           <div>
             <h1>Project Detection</h1>
-            <p class="muted">Detected code, creative, AI/ML, and installed game/app boundaries. All project members are protected by default.</p>
+            <p class="muted">Projects found in your folders — their files stay together and are never moved individually.</p>
           </div>
         </header>
         <div class="table-wrap">
@@ -232,7 +301,7 @@
         <header class="section-header">
           <div>
             <h1>Dependency Graph</h1>
-            <p class="muted">Static dependency edges (capped at 2,000 nodes with table fallback).</p>
+            <p class="muted">Project files and their dependencies stay together — never moved individually.</p>
           </div>
           <div id="graph-meta" class="muted-small"></div>
         </header>
@@ -260,48 +329,19 @@
         <header class="section-header">
           <div>
             <h1>Organization Plan</h1>
-            <p class="muted">Inspect deterministic source → destination moves, resolve manual review items, and approve with hash binding.</p>
+            <p class="muted">Read-only review of what will move, what stays untouched, and what needs your review.</p>
           </div>
           <div class="actions">
+            <label class="muted-small" for="plan-select">Plan</label>
             <select id="plan-select" aria-label="Select plan"></select>
-            <button type="button" id="btn-rebuild-plan" class="btn">Rebuild Plan</button>
-            <button type="button" id="btn-open-approve" class="btn btn-primary">Approve Plan</button>
-            <button type="button" id="btn-preview-apply" class="btn">Dry-Run Preview</button>
-            <button type="button" id="btn-execute-apply" class="btn btn-danger">Execute Moves</button>
           </div>
         </header>
 
         <div id="plan-summary-bar" class="panel summary-bar">No plan selected.</div>
 
-        <div id="exec-stage" class="panel pixel-stage" data-pixel-kind="exec" data-pixel-state="idle">
-          <div class="pixel-stage-head">
-            <h2>Execution Matrix</h2>
-            <span id="exec-stage-label" class="pixel-label" role="status" aria-live="polite">Execution idle</span>
-          </div>
-          <div class="pixel-viewport" aria-hidden="true">
-            <div id="exec-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
-            <span class="pixel-beam"></span>
-          </div>
-          <div id="exec-progress" class="pixel-bar" aria-hidden="true"></div>
-        </div>
-
         <div class="panel">
-          <h2>Plan Items</h2>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Action</th>
-                  <th>Risk</th>
-                  <th>Category</th>
-                  <th>Rule</th>
-                  <th>Source</th>
-                  <th>Destination</th>
-                </tr>
-              </thead>
-              <tbody id="plan-items-tbody"></tbody>
-            </table>
-          </div>
+          <h2>What will happen</h2>
+          <div id="plan-outcomes" class="plan-outcomes"></div>
         </div>
 
         <div class="panel">
@@ -320,6 +360,25 @@
             </table>
           </div>
         </div>
+
+        <details id="plan-technical" class="panel organizer-details">
+          <summary>Technical plan items</summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Risk</th>
+                  <th>Category</th>
+                  <th>Rule</th>
+                  <th>Source</th>
+                  <th>Destination</th>
+                </tr>
+              </thead>
+              <tbody id="plan-items-tbody"></tbody>
+            </table>
+          </div>
+        </details>
       </section>
 
       <!-- 6. Execution History -->
@@ -327,7 +386,7 @@
         <header class="section-header">
           <div>
             <h1>Execution History</h1>
-            <p class="muted">Write-ahead transaction journal, verification, and rollback controls.</p>
+            <p class="muted">What moved, what stayed, and any transaction that needs attention.</p>
           </div>
           <button type="button" id="btn-refresh-history" class="btn">Refresh</button>
         </header>
@@ -371,7 +430,7 @@
         <header class="section-header">
           <div>
             <h1>Settings</h1>
-            <p class="muted">Configure scan roots, destination root, and test optional localhost Ollama models.</p>
+            <p class="muted">Choose which folders to organize, where moved files go, and optional local AI.</p>
           </div>
         </header>
 
@@ -394,6 +453,10 @@
           <div class="panel">
             <h2>Optional Local AI (Ollama)</h2>
             <p class="muted-small">Disabled by default. Connects strictly to <code>http://127.0.0.1:11434</code>. Cannot override protected or blocked files.</p>
+            <label class="checkbox-inline" title="Opt-in localhost Ollama Tier 3 for ambiguous files">
+              <input type="checkbox" id="chk-use-ai" />
+              Use Local AI (Ollama)
+            </label>
             <label class="field">
               <span>Model</span>
               <select id="set-ai-model"></select>
@@ -405,6 +468,11 @@
             <pre id="settings-output" class="code-box">Run diagnostics or test a local model to see output.</pre>
           </div>
         </div>
+
+        <div class="panel">
+          <h2>System Diagnostics</h2>
+          <div id="overview-env" class="kv-list"></div>
+        </div>
       </section>
     </main>
   </div>
@@ -414,10 +482,12 @@
     <div class="modal-card">
       <h2>Approve Organization Plan</h2>
       <p class="warning-callout">This will move files. Review the plan.</p>
+      <p class="muted-small">Nothing is deleted or overwritten. Project and dependency files stay untouched.</p>
       <div class="kv-list">
         <div><span>Plan ID</span><code id="approval-plan-id"></code></div>
         <div><span>Plan Hash (SHA-256)</span><code id="approval-plan-hash" class="wrap-mono"></code></div>
         <div><span>Move Items</span><strong id="approval-move-count">0</strong></div>
+        <div><span>Staying Untouched</span><strong id="approval-kept-count">0</strong></div>
         <div><span>Risk Summary</span><span id="approval-risk-summary"></span></div>
       </div>
       <div class="modal-actions">

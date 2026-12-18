@@ -507,4 +507,84 @@ mod tests {
         assert!(prod.contains("ifm_engine::progress::tx_progress(conn, &tx_id)"));
         assert!(prod.contains("cmd_tx_progress,"));
     }
+
+    #[test]
+    fn test_ui_organizer_home_markup_and_styles() {
+        let org_ids = [
+            "btn-organize",
+            "org-headline",
+            "org-subcopy",
+            "org-result",
+            "org-result-title",
+            "org-result-detail",
+            "org-result-action",
+            "org-stat-move",
+            "org-stat-keep",
+            "org-stat-review",
+            "org-stat-duplicate",
+            "org-stat-move-label",
+            "org-kept-list",
+            "org-activity",
+            "moving-panel",
+            "moving-summary",
+            "moving-tbody",
+            "btn-org-recovery",
+            "plan-outcomes",
+            "approval-kept-count",
+        ];
+        for id in org_ids {
+            assert!(
+                INDEX_HTML.contains(&format!("id=\"{id}\"")),
+                "missing organizer id {id}"
+            );
+        }
+        assert!(INDEX_HTML.contains(
+            "<button type=\"button\" id=\"btn-organize\" class=\"btn btn-primary btn-organize\">Organize Files</button>"
+        ));
+        for removed in [
+            "btn-run-analysis",
+            "btn-open-approve",
+            "btn-preview-apply",
+            "btn-execute-apply",
+            "btn-rebuild-plan",
+        ] {
+            assert!(
+                !INDEX_HTML.contains(removed),
+                "old manual control must be removed: {removed}"
+            );
+        }
+        let overview = INDEX_HTML
+            .split("<!-- 1. Overview -->")
+            .nth(1)
+            .unwrap()
+            .split("<!-- 2. File Inventory -->")
+            .next()
+            .unwrap();
+        assert!(overview.contains("id=\"scan-stage\""));
+        assert!(overview.contains("id=\"exec-stage\""));
+        assert!(!overview.contains("chk-use-ai"));
+        let settings = INDEX_HTML.split("<!-- 7. Settings -->").nth(1).unwrap();
+        assert!(settings.contains("id=\"chk-use-ai\""));
+        assert!(settings.contains("id=\"overview-env\""));
+        assert!(INDEX_HTML.contains("id=\"approval-kept-count\""));
+        assert!(INDEX_HTML.contains("Nothing is deleted or overwritten."));
+        for class_or_rule in [
+            ".organizer-hero",
+            ".btn-organize",
+            ".org-stat",
+            ".org-result",
+            ".org-result.is-error",
+            ".moving-panel",
+            ".move-status",
+            ".plan-group",
+            ".plan-outcome",
+            ".outcome-marker",
+            "prefers-reduced-motion",
+        ] {
+            assert!(
+                STYLES_CSS.contains(class_or_rule),
+                "missing organizer style hook {class_or_rule}"
+            );
+        }
+    }
 }
