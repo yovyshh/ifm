@@ -280,6 +280,7 @@ mod tests {
     const MAIN_RS: &str = include_str!("main.rs");
     const TAURI_CONF: &str = include_str!("../tauri.conf.json");
     const GSAP_JS: &str = include_str!("../ui/vendor/gsap.min.js");
+    const STYLES_CSS: &str = include_str!("../ui/styles.css");
 
     #[test]
     fn test_seven_sections() {
@@ -365,5 +366,14 @@ mod tests {
             TAURI_CONF.contains("script-src 'self'") && !TAURI_CONF.contains("unsafe-eval"),
             "CSP must keep scripts self-hosted without unsafe-eval"
         );
+    }
+
+    #[test]
+    fn test_ui_polish_hooks_present() {
+        assert!(INDEX_HTML.contains("id=\"nav-indicator\""));
+        assert!(INDEX_HTML.contains("id=\"status-dot\""));
+        assert_eq!(INDEX_HTML.matches("class=\"nav-icon\"").count(), 7);
+        assert!(INDEX_HTML.contains("<meta name=\"color-scheme\" content=\"dark\""));
+        assert!(STYLES_CSS.contains("prefers-reduced-motion"));
     }
 }
