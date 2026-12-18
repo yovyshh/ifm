@@ -21,5 +21,6 @@
    - Paginated SQL-backed inventory, 2,000-node capped dependency graph with table fallback, persistent recovery banner, and explicit approval dialog showing `plan_hash`, move count, risk summary, and **"This will move files. Review the plan."**.
    - Minimal, calm dark redesign with smooth GSAP 3.15.1 motion from the locally vendored core bundle (`ui/vendor/gsap.min.js`, no Node build step, self-hosted under CSP), a `prefers-reduced-motion` fallback with graceful no-GSAP behavior, and friendly empty states for every table.
    - Automated boundary tests prove `ifm-ui` never imports `ifm-platform`, `ifm-store`, or `std::fs`.
+   - ASCII/dot-matrix editorial redesign: near-black dot-grid canvas, chalk dot-matrix sidebar art with reduced-motion/no-GSAP fallback, monospace chrome, bracketed ASCII nav glyphs, lime accent, and self-hosted CSP-safe assets; pixelized Scan Matrix and Execution Matrix animations with active-only GSAP cell waves, beams, and segmented bars, a reduced-motion/no-GSAP static fallback, and no Node build step or external requests.
 5. **R6 Packaging (`packaging/build.ps1`, `packaging/README.md`):**
    - Reproducible release script producing `dist\ifm.exe` and `dist\ifm-ui.exe`.
