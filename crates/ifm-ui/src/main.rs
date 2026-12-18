@@ -385,4 +385,53 @@ mod tests {
         assert!(APP_JS.contains("empty-cell"));
         assert!(STYLES_CSS.contains("prefers-reduced-motion"));
     }
+
+    #[test]
+    fn test_recovery_layout_keeps_sidebar_inside_viewport() {
+        let rule = |selector: &str| -> &str {
+            let marker = format!("{selector} {{");
+            let start = STYLES_CSS
+                .find(&marker)
+                .unwrap_or_else(|| panic!("missing CSS rule: {selector}"));
+            let body_start = start + marker.len();
+            let body_end = STYLES_CSS[body_start..]
+                .find('}')
+                .unwrap_or_else(|| panic!("unterminated CSS rule: {selector}"))
+                + body_start;
+            &STYLES_CSS[body_start..body_end]
+        };
+        let body = rule("body");
+        assert!(body.contains("display: flex"));
+        assert!(body.contains("flex-direction: column"));
+        assert!(body.contains("overflow: hidden"));
+        let shell = rule(".app-shell");
+        assert!(shell.contains("flex: 1"));
+        assert!(shell.contains("min-height: 0"));
+        let sidebar = rule(".sidebar");
+        assert!(!sidebar.contains("height: 100vh"));
+        assert!(!sidebar.contains("position: sticky"));
+        assert!(sidebar.contains("height: 100%"));
+        assert!(rule(".content").contains("overflow-y: auto"));
+    }
+
+    #[test]
+    fn test_ui_loaders_clear_busy_status_on_error() {
+        assert!(APP_JS.contains("async function runLoader(label, work)"));
+        for label in [
+            "Loading overview...",
+            "Loading inventory...",
+            "Loading projects...",
+            "Loading graph...",
+            "Loading plans...",
+            "Loading history...",
+            "Loading settings...",
+        ] {
+            assert!(
+                APP_JS.contains(&format!("runLoader(\"{label}\"")),
+                "loader missing shared status wrapper: {label}"
+            );
+        }
+        assert!(APP_JS.contains("setBusy(\"Error\")"));
+        assert!(APP_JS.contains("setBusy(\"Ready\")"));
+    }
 }

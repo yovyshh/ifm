@@ -211,6 +211,32 @@
     document.body.classList.toggle("is-busy", busy);
   }
 
+  const pendingLoads = new Set();
+  let loadFailed = false;
+
+  async function runLoader(label, work) {
+    const token = { label };
+    pendingLoads.add(token);
+    if (pendingLoads.size === 1) loadFailed = false;
+    setBusy(label);
+    try {
+      await work();
+    } catch (e) {
+      loadFailed = true;
+      showToast(String(e), true);
+    } finally {
+      pendingLoads.delete(token);
+      if (loadFailed) {
+        setBusy("Error");
+      } else if (pendingLoads.size === 0) {
+        setBusy("Ready");
+      } else {
+        setBusy(Array.from(pendingLoads).pop().label);
+      }
+      if (pendingLoads.size === 0) loadFailed = false;
+    }
+  }
+
   function fmtBytes(n) {
     if (!n || n <= 0) return "0 B";
     const units = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -271,8 +297,7 @@
   }
 
   async function loadOverview() {
-    try {
-      setBusy("Loading overview...");
+    return runLoader("Loading overview...", async () => {
       const data = await invoke("cmd_overview");
       setStatNumber($("stat-files"), data.total_files || 0);
       $("stat-bytes").textContent = fmtBytes(data.total_bytes || 0);
@@ -360,16 +385,11 @@
         gRow.append(gK, gV);
         env.appendChild(gRow);
       }
-      setBusy("Ready");
-    } catch (e) {
-      setBusy("Error");
-      showToast(String(e), true);
-    }
+    });
   }
 
   async function loadInventory() {
-    try {
-      setBusy("Loading inventory...");
+    return runLoader("Loading inventory...", async () => {
       const res = await invoke("cmd_inventory_page", {
         offset: state.invOffset,
         limit: state.invLimit,
@@ -410,14 +430,11 @@
       $("inv-page-info").textContent = `${start}–${end} of ${state.invTotal}`;
       $("inv-prev").disabled = state.invOffset === 0;
       $("inv-next").disabled = end >= state.invTotal;
-      setBusy("Ready");
-    } catch (e) {
-      showToast(String(e), true);
-    }
+    });
   }
 
   async function loadProjects() {
-    try {
+    return runLoader("Loading projects...", async () => {
       const res = await invoke("cmd_projects_list");
       const tbody = $("projects-tbody");
       tbody.innerHTML = "";
@@ -453,13 +470,11 @@
         appendEmptyRow(tbody, 6, "No projects detected yet. Run analysis to scan your folders.");
       }
       animateRows(tbody);
-    } catch (e) {
-      showToast(String(e), true);
-    }
+    });
   }
 
   async function loadGraph() {
-    try {
+    return runLoader("Loading graph...", async () => {
       const res = await invoke("cmd_dependency_graph", { maxNodes: 2000 });
       const nodes = res.nodes || [];
       const edges = res.edges || [];
@@ -551,13 +566,11 @@
         appendEmptyRow(tbody, 5, "No dependency edges found.");
       }
       animateRows(tbody);
-    } catch (e) {
-      showToast(String(e), true);
-    }
+    });
   }
 
   async function loadPlans() {
-    try {
+    return runLoader("Loading plans...", async () => {
       const plans = await invoke("cmd_plans_list");
       const sel = $("plan-select");
       sel.innerHTML = "";
@@ -577,9 +590,7 @@
         appendEmptyRow(tbody, 6, "No items in this plan.");
       }
       await loadReviewQueue();
-    } catch (e) {
-      showToast(String(e), true);
-    }
+    });
   }
 
   async function loadPlanDetail(planId) {
@@ -678,7 +689,7 @@
   }
 
   async function loadHistory() {
-    try {
+    return runLoader("Loading history...", async () => {
       const txs = await invoke("cmd_history");
       const tbody = $("history-tbody");
       tbody.innerHTML = "";
@@ -742,9 +753,7 @@
         appendEmptyRow(tbody, 5, "No transactions yet. Executed moves will be journaled here.");
       }
       animateRows(tbody);
-    } catch (e) {
-      showToast(String(e), true);
-    }
+    });
   }
 
   async function inspectTx(txId) {
@@ -783,7 +792,7 @@
   }
 
   async function loadSettings() {
-    try {
+    return runLoader("Loading settings...", async () => {
       const [ov, models] = await Promise.all([
         invoke("cmd_overview"),
         invoke("cmd_models_list"),
@@ -803,9 +812,7 @@
         opt.textContent = m;
         sel.appendChild(opt);
       }
-    } catch (e) {
-      showToast(String(e), true);
-    }
+    });
   }
 
   // Event bindings
