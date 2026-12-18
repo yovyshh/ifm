@@ -1,0 +1,25 @@
+[package]
+name = "ifm-ui"
+description = "Review-and-approve seven-section Tauri v2 desktop interface for ifm."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "ifm-ui"
+path = "src/main.rs"
+
+[dependencies]
+ifm-engine = { path = "../ifm-engine" }
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[lints]
+workspace = true

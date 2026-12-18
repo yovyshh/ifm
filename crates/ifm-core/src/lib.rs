@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
-//! Pure, I/O-free core constants and path helpers.
+//! Pure, I/O-free core constants, safety guards, and header parsers.
+
+pub mod guard;
+pub mod media;
 
 use std::path::PathBuf;
 

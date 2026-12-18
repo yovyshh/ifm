@@ -248,7 +248,7 @@ pub fn create_plan(conn: &Connection, scan_id: Option<&str>) -> Result<Value, Ap
                         vec![reason.into()],
                     )
                 }
-                "LOCKED" | "DUPLICATE" => (
+                "LOCKED" => (
                     "PROTECT",
                     "BLOCKED",
                     Some("R-SAFE-006".into()),
@@ -256,7 +256,17 @@ pub fn create_plan(conn: &Connection, scan_id: Option<&str>) -> Result<Value, Ap
                     Some(1),
                     None,
                     None,
-                    vec![row.status.to_lowercase()],
+                    vec!["locked".into()],
+                ),
+                "DUPLICATE" => (
+                    "DUPLICATE",
+                    "LOW",
+                    Some("R-DUP-001".into()),
+                    Some("Duplicates".into()),
+                    Some(1),
+                    None,
+                    None,
+                    vec!["exact_duplicate_report_only".into()],
                 ),
                 _ => {
                     let is_review = row.status == "REVIEW"
@@ -279,6 +289,22 @@ pub fn create_plan(conn: &Connection, scan_id: Option<&str>) -> Result<Value, Ap
                             .category
                             .clone()
                             .unwrap_or_else(|| "Needs Manual Review".into());
+                        let base_dir = match row.subcategory.as_deref() {
+                            Some(s) if !s.is_empty() => {
+                                Path::new(&target_root).join(&category).join(s)
+                            }
+                            _ => Path::new(&target_root).join(&category),
+                        };
+                        let parent_norm = Path::new(&row.path)
+                            .parent()
+                            .map(|p| ifm_platform::fsops::path_norm(&p.to_string_lossy()))
+                            .unwrap_or_default();
+                        let base_dir_norm =
+                            ifm_platform::fsops::path_norm(&base_dir.to_string_lossy());
+                        if parent_norm == base_dir_norm {
+                            used_destinations.insert(row.path_norm.clone());
+                            continue;
+                        }
                         match blake2b_256_file(Path::new(&row.path)) {
                             Err(_) => (
                                 "REVIEW",

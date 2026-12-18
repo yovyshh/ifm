@@ -1,9 +1,14 @@
 //! NVIDIA GPU probe via `nvidia-smi`.
 
 use std::io::Read;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 const NVIDIA_SMI_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_OUTPUT_BYTES: u64 = 1024 * 1024;
@@ -34,16 +39,17 @@ pub(crate) fn parse_nvidia_smi_line(line: &str) -> Option<GpuInfo> {
 /// Probe the local NVIDIA GPU, returning `None` if `nvidia-smi` is unavailable,
 /// malformed, or exceeds the timeout.
 pub fn probe_gpu() -> Option<GpuInfo> {
-    let mut child = Command::new("nvidia-smi")
-        .args([
-            "--query-gpu=name,memory.total,driver_version",
-            "--format=csv,noheader",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
+    let mut cmd = Command::new("nvidia-smi");
+    cmd.args([
+        "--query-gpu=name,memory.total,driver_version",
+        "--format=csv,noheader",
+    ])
+    .stdin(Stdio::null())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::null());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let mut child = cmd.spawn().ok()?;
     let stdout = child.stdout.take()?;
     let reader = thread::spawn(move || {
         let mut buf = String::new();

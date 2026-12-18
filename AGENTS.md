@@ -4,15 +4,16 @@ This file is binding for every human or AI agent contributing to `FILEMANAGER`.
 Read [`README.md`](README.md), [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), and
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before editing code.
 
-**Current state:** R0 and the headless R1–R4 vertical slice are complete: SQLite WAL schema
-(`ifm-store`), reparse-safe scanner/project detector/static analyzer/Tier 1–2 classifier,
-deterministic planner, approval, write-ahead executor, verify, rollback, and the full `ifm`
-CLI (`init`, `scan`, `detect`, `analyze`, `classify`, `plan`, `preview`, `approve`, `apply`,
-`rollback`, `verify`, `status`, `history`, `review`). See
-[`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md),
-[`docs/PHASE_R1_R4_REPORT.md`](docs/PHASE_R1_R4_REPORT.md), and the kickoff assumptions in
-that report (config in SQLite `settings`, inventory-and-hold semantics, deterministic
-`name__ifm-<hash8>` collisions, AI disabled). R5 Tauri UI and deeper adapters/AI remain next.
+**Current state:** R0–R6 are complete across all 7 workspace crates (`ifm-core`, `ifm-store`,
+`ifm-platform`, `ifm-ai`, `ifm-engine`, `ifm-cli`, `ifm-ui`): SQLite WAL schema, reparse-safe
+batched scanner, hard-blocked system path guards, project detector, ecosystem static dependency
+adapters, metadata-aware Tier 1/2 rules, report-only BLAKE2b duplicate detection, opt-in
+localhost-only Tier 3 Ollama AI with SQLite cache, deterministic planner, approval, write-ahead
+executor, verify, rollback, full `ifm` CLI (including `models list|test`), the 7-section Tauri v2
+desktop UI (`ifm-ui`), and reproducible release packaging (`packaging/build.ps1` -> `dist/`).
+See [`docs/PHASE_R0_REPORT.md`](docs/PHASE_R0_REPORT.md),
+[`docs/PHASE_R1_R4_REPORT.md`](docs/PHASE_R1_R4_REPORT.md), and
+[`docs/PHASE_R5_R6_REPORT.md`](docs/PHASE_R5_R6_REPORT.md).
 Follow the approved design in
 [`docs/superpowers/specs/2026-12-16-rust-rewrite-design.md`](docs/superpowers/specs/2026-12-16-rust-rewrite-design.md)
 and open decisions in [`docs/ROADMAP.md`](docs/ROADMAP.md#9-decisions-required-before-phase-1-coding).

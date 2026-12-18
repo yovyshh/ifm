@@ -103,20 +103,36 @@ pub fn init(conn: &Connection, roots: Vec<String>, target: String) -> Result<Val
                 "refusing to scan a drive root: {root}"
             )));
         }
+        if let Some(reason) = ifm_core::guard::blocked_system_path(&root) {
+            return Err(AppError::safety(format!(
+                "refusing hard-blocked system path ({reason}): {root}"
+            )));
+        }
         clean_roots.push(p.to_string_lossy().into_owned());
+    }
+    let target = target.trim().to_string();
+    if target.is_empty() || !Path::new(&target).is_absolute() {
+        return Err(AppError::usage(
+            "target root must be an absolute Windows path",
+        ));
     }
     let target_norm = path_norm(&target);
     for root in &clean_roots {
         let root_norm = path_norm(root);
-        if target_norm == root_norm || target_norm.starts_with(&format!("{root_norm}\\")) {
+        if target_norm.starts_with(&format!("{root_norm}\\")) {
             return Err(AppError::usage(format!(
-                "target root must not be inside scan root {root}"
+                "target root must not be a subfolder inside scan root {root}"
             )));
         }
     }
     let target_path = PathBuf::from(&target);
     if is_drive_root(&target_path) {
         return Err(AppError::safety("refusing drive root as target"));
+    }
+    if let Some(reason) = ifm_core::guard::blocked_system_path(&target) {
+        return Err(AppError::safety(format!(
+            "refusing hard-blocked system path as target ({reason}): {target}"
+        )));
     }
     if let Ok(existing) = inspect_path(&target_path) {
         if existing.is_reparse {
@@ -137,4 +153,73 @@ pub fn init(conn: &Connection, roots: Vec<String>, target: String) -> Result<Val
         &json!({"roots": clean_roots, "target": target, "policy_hash": policy}).to_string(),
     );
     Ok(json!({"roots": clean_roots, "target_root": target, "policy_hash": policy}))
+}
+
+/// Clear stored scan roots and target root so the user starts with an empty router.
+pub fn clear(conn: &Connection) -> Result<Value, AppError> {
+    conn.execute(
+        "DELETE FROM settings WHERE key IN ('scan_roots', 'target_root', 'policy_hash')",
+        [],
+    )?;
+    audit(conn, "ui", "config.cleared", None, "{}");
+    Ok(json!({"cleared": true}))
+}
+
+/// Return existing, non-reparse safe user folders under `%USERPROFILE%` for the
+/// "Entire Window (Safe User Scope)" preset, plus a suggested default target root.
+pub fn safe_user_folders() -> Value {
+    let base = std::env::var("USERPROFILE").unwrap_or_default();
+    let mut roots = Vec::new();
+    if !base.is_empty() {
+        let base_path = PathBuf::from(&base);
+        for name in [
+            "Desktop",
+            "Downloads",
+            "Documents",
+            "Pictures",
+            "Videos",
+            "Music",
+        ] {
+            let candidate = base_path.join(name);
+            let s = candidate.to_string_lossy().into_owned();
+            if ifm_core::guard::blocked_system_path(&s).is_some() {
+                continue;
+            }
+            if let Ok(facts) = inspect_path(&candidate)
+                && facts.is_dir
+                && !facts.is_reparse
+            {
+                roots.push(s);
+            }
+        }
+    }
+    let default_target = if !base.is_empty() {
+        PathBuf::from(&base)
+            .join("Organized")
+            .to_string_lossy()
+            .into_owned()
+    } else {
+        String::new()
+    };
+    json!({
+        "user_profile": base,
+        "roots": roots,
+        "default_target": default_target,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn init_rejects_empty_or_relative_target() {
+        let conn = ifm_store::open_in_memory().expect("in-memory db");
+        let tmp = std::env::temp_dir();
+        let root = tmp.to_string_lossy().into_owned();
+        let err_empty = init(&conn, vec![root.clone()], "   ".to_string()).unwrap_err();
+        assert!(err_empty.message.contains("absolute"));
+        let err_rel = init(&conn, vec![root], "Organized".to_string()).unwrap_err();
+        assert!(err_rel.message.contains("absolute"));
+    }
 }

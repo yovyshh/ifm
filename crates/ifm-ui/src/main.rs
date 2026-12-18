@@ -144,6 +144,11 @@ async fn cmd_init_config(
 }
 
 #[tauri::command]
+async fn cmd_clear_config(state: State<'_, AppState>) -> Result<Value, String> {
+    run_engine(state.db_path.clone(), ifm_engine::config::clear).await
+}
+
+#[tauri::command]
 async fn cmd_run_analysis(
     state: State<'_, AppState>,
     use_ai: bool,
@@ -250,6 +255,52 @@ async fn cmd_models_test(model: Option<String>) -> Result<Value, String> {
     .map_err(|e| format!("models test task failed: {e}"))?
 }
 
+#[tauri::command]
+async fn cmd_pick_folder(title: Option<String>) -> Result<Option<String>, String> {
+    let mut dialog = rfd::AsyncFileDialog::new();
+    if let Some(t) = title.filter(|s| !s.trim().is_empty()) {
+        dialog = dialog.set_title(t);
+    }
+    Ok(dialog
+        .pick_folder()
+        .await
+        .map(|handle| handle.path().to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+async fn cmd_safe_user_folders() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(ifm_engine::config::safe_user_folders)
+        .await
+        .map_err(|e| format!("safe user folders task failed: {e}"))
+}
+
+#[tauri::command]
+fn cmd_win_minimize(window: tauri::Window) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_win_toggle_maximize(window: tauri::Window) -> Result<bool, String> {
+    let maximized = window.is_maximized().map_err(|e| e.to_string())?;
+    if maximized {
+        window.unmaximize().map_err(|e| e.to_string())?;
+        Ok(false)
+    } else {
+        window.maximize().map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+fn cmd_win_close(window: tauri::Window) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_win_start_drag(window: tauri::Window) -> Result<(), String> {
+    window.start_dragging().map_err(|e| e.to_string())
+}
+
 fn main() {
     let db_path = ifm_engine::default_db_path();
     tauri::Builder::default()
@@ -267,6 +318,7 @@ fn main() {
             cmd_tx_status,
             cmd_tx_progress,
             cmd_init_config,
+            cmd_clear_config,
             cmd_run_analysis,
             cmd_rebuild_plan,
             cmd_approve_plan,
@@ -276,6 +328,12 @@ fn main() {
             cmd_doctor,
             cmd_models_list,
             cmd_models_test,
+            cmd_pick_folder,
+            cmd_safe_user_folders,
+            cmd_win_minimize,
+            cmd_win_toggle_maximize,
+            cmd_win_close,
+            cmd_win_start_drag,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ifm-ui application");
@@ -382,7 +440,9 @@ mod tests {
         assert!(INDEX_HTML.contains("id=\"nav-indicator\""));
         assert!(INDEX_HTML.contains("id=\"status-dot\""));
         assert_eq!(INDEX_HTML.matches("class=\"nav-icon\"").count(), 7);
-        assert!(INDEX_HTML.contains("<meta name=\"color-scheme\" content=\"dark\""));
+        assert!(INDEX_HTML.contains("<meta name=\"color-scheme\" content=\"dark light\""));
+        assert!(STYLES_CSS.contains("--bg: #161616"));
+        assert!(STYLES_CSS.contains("html[data-theme=\"light\"]"));
         assert!(STYLES_CSS.contains("prefers-reduced-motion"));
     }
 
@@ -393,11 +453,10 @@ mod tests {
         );
         assert_eq!(INDEX_HTML.matches("class=\"nav-icon\"").count(), 7);
         assert!(!INDEX_HTML.contains("<svg class=\"nav-icon\""));
+        assert!(STYLES_CSS.contains("--bg: #161616"));
         assert!(STYLES_CSS.contains("--accent: #c8f56a"));
-        assert!(STYLES_CSS.contains("radial-gradient"));
         assert!(STYLES_CSS.contains(".card::before"));
         assert!(STYLES_CSS.contains("ascii-ink-3"));
-        assert!(STYLES_CSS.contains("caret-blink"));
         assert!(STYLES_CSS.contains("prefers-reduced-motion: reduce"));
     }
 
@@ -405,12 +464,15 @@ mod tests {
     fn test_ui_ascii_motion_and_art_hooks() {
         assert!(APP_JS.contains("function enhanceAsciiArt()"));
         assert!(APP_JS.contains("function animateAsciiArt()"));
+        assert!(APP_JS.contains("function startAsciiLoop()"));
+        assert!(APP_JS.contains("20000"));
         assert!(APP_JS.contains("ascii-ink-"));
         assert!(APP_JS.contains("function motionOk()"));
         assert!(APP_JS.contains("prefers-reduced-motion"));
         assert!(APP_JS.contains("clipPath"));
         assert!(APP_JS.contains("#c8f56a"));
         assert!(APP_JS.contains("animateAsciiArt();"));
+        assert!(APP_JS.contains("startAsciiLoop();"));
     }
 
     #[test]
@@ -452,7 +514,7 @@ mod tests {
     }
 
     #[test]
-    fn test_recovery_layout_keeps_sidebar_inside_viewport() {
+    fn test_recovery_layout_keeps_shell_inside_viewport() {
         let rule = |selector: &str| -> &str {
             let marker = format!("{selector} {{");
             let start = STYLES_CSS
@@ -472,10 +534,6 @@ mod tests {
         let shell = rule(".app-shell");
         assert!(shell.contains("flex: 1"));
         assert!(shell.contains("min-height: 0"));
-        let sidebar = rule(".sidebar");
-        assert!(!sidebar.contains("height: 100vh"));
-        assert!(!sidebar.contains("position: sticky"));
-        assert!(sidebar.contains("height: 100%"));
         assert!(rule(".content").contains("overflow-y: auto"));
     }
 
@@ -506,6 +564,10 @@ mod tests {
         assert!(prod.contains("async fn cmd_tx_progress"));
         assert!(prod.contains("ifm_engine::progress::tx_progress(conn, &tx_id)"));
         assert!(prod.contains("cmd_tx_progress,"));
+        assert!(prod.contains("async fn cmd_pick_folder"));
+        assert!(prod.contains("cmd_pick_folder,"));
+        assert!(prod.contains("async fn cmd_safe_user_folders"));
+        assert!(prod.contains("cmd_safe_user_folders,"));
     }
 
     #[test]
@@ -539,8 +601,27 @@ mod tests {
             );
         }
         assert!(INDEX_HTML.contains(
-            "<button type=\"button\" id=\"btn-organize\" class=\"btn btn-primary btn-organize\">Organize Files</button>"
+            "<button type=\"button\" id=\"btn-organize\" class=\"btn btn-primary btn-organize\">organize</button>"
         ));
+        for tui_id in [
+            "btn-file-router",
+            "file-router-drawer",
+            "btn-scope-folder",
+            "btn-scope-window",
+            "btn-top-settings",
+            "live-move-stage",
+            "live-src-list",
+            "live-pipe-lanes",
+            "live-dst-buckets",
+            "set-theme-mode",
+            "set-accent-mode",
+            "chk-ui-motion",
+        ] {
+            assert!(
+                INDEX_HTML.contains(&format!("id=\"{tui_id}\"")),
+                "missing TUI id {tui_id}"
+            );
+        }
         for removed in [
             "btn-run-analysis",
             "btn-open-approve",

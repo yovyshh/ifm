@@ -19,10 +19,18 @@ fn write_file(path: &Path, content: &str) {
 }
 
 fn make_fixture(tag: &str) -> Fixture {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
     let base = std::env::var("CARGO_TARGET_TMPDIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp"));
-    let root = base.join(format!("ifm-it-{tag}-{}", std::process::id()));
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let root = base.join(format!("ifm-it-{tag}-{}-{nanos}-{seq}", std::process::id()));
     let downloads = root.join("Downloads");
     let organized = root.join("Organized");
     std::fs::create_dir_all(downloads.join("myapp")).unwrap();
@@ -516,7 +524,21 @@ fn sf_13_unknown_and_opaque_files_need_review() {
 #[test]
 fn sf_14_ai_disabled_and_cannot_override_protection() {
     let f = make_fixture("sf14");
-    let err = ifm_engine::classify::classify(&f.conn, None, true, None).unwrap_err();
+    // Unreachable loopback Ollama returns exit code 7 without mutating inventory.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let dead_port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let err = ifm_engine::classify::classify_with_options(
+        &f.conn,
+        ifm_engine::classify::ClassifyOptions {
+            scan_id: None,
+            ai: true,
+            model: None,
+            ollama_base_url: Some(format!("http://127.0.0.1:{dead_port}")),
+            limit: None,
+        },
+    )
+    .unwrap_err();
     assert_eq!(err.code, 7);
     let (plan_id, _, _) = prepare_plan(&f);
     let items = ifm_engine::plan::load_items(&f.conn, &plan_id).unwrap();
@@ -688,6 +710,276 @@ fn init_rejects_target_inside_root_and_drive_root() {
     let inside = f.downloads.join("Organized").to_string_lossy().into_owned();
     let err = ifm_engine::config::init(&f.conn, vec![root.clone()], inside).unwrap_err();
     assert_eq!(err.code, 2);
-    let err = ifm_engine::config::init(&f.conn, vec![root], r"C:\".to_string()).unwrap_err();
+    let err =
+        ifm_engine::config::init(&f.conn, vec![root.clone()], r"C:\".to_string()).unwrap_err();
     assert_eq!(err.code, 3);
+    let err =
+        ifm_engine::config::init(&f.conn, vec![root], r"C:\Windows\Temp".to_string()).unwrap_err();
+    assert_eq!(err.code, 3);
+}
+
+#[test]
+fn in_place_organize_creates_subfolders_and_is_idempotent() {
+    let f = make_fixture("in-place");
+    let root = f.downloads.to_string_lossy().into_owned();
+    ifm_engine::config::init(&f.conn, vec![root.clone()], root).unwrap();
+    ifm_engine::scan::scan(&f.conn, None, None, false).unwrap();
+    ifm_engine::detect::detect(&f.conn, None).unwrap();
+    ifm_engine::analyze::analyze(&f.conn, None, None).unwrap();
+    ifm_engine::classify::classify(&f.conn, None, false, None).unwrap();
+    let plan = ifm_engine::plan::create_plan(&f.conn, None).unwrap();
+    let plan_id = plan["plan_id"].as_str().unwrap().to_string();
+    let first_moves = plan["summary"]["move_count"].as_u64().unwrap();
+    assert!(first_moves >= 3, "expected moves into in-place subfolders");
+
+    ifm_engine::plan::approve_plan(&f.conn, &plan_id, true).unwrap();
+    let apply = ifm_engine::execute::apply(&f.conn, &plan_id, true, true, false, false).unwrap();
+    assert_eq!(apply["state"], "COMMITTED");
+    assert!(
+        f.downloads
+            .join("Documents")
+            .join("PDF")
+            .join("report.pdf")
+            .exists()
+    );
+    assert!(f.downloads.join("myapp").join("main.py").exists());
+
+    // Second scan + plan must find 0 moves (no re-organize loop).
+    ifm_engine::scan::scan(&f.conn, None, None, false).unwrap();
+    ifm_engine::detect::detect(&f.conn, None).unwrap();
+    ifm_engine::analyze::analyze(&f.conn, None, None).unwrap();
+    ifm_engine::classify::classify(&f.conn, None, false, None).unwrap();
+    let plan2 = ifm_engine::plan::create_plan(&f.conn, None).unwrap();
+    assert_eq!(plan2["summary"]["move_count"].as_u64().unwrap(), 0);
+}
+
+#[test]
+fn ecosystem_adapters_report_dynamic_imports_and_local_deps() {
+    let f = make_fixture("adapters");
+    // Dynamic python import in myapp
+    write_file(
+        &f.downloads.join("myapp").join("dyn.py"),
+        "import importlib\nmod = importlib.import_module('secret')\n",
+    );
+    // Rust crate with local path dep to external crate
+    let rust_proj = f.downloads.join("rustapp");
+    std::fs::create_dir_all(&rust_proj).unwrap();
+    write_file(
+        &rust_proj.join("Cargo.toml"),
+        "[package]\nname = \"rustapp\"\n[dependencies]\nhelper = { path = \"../helper.rs\" }\n",
+    );
+    write_file(&f.downloads.join("helper.rs"), "pub fn hi() {}\n");
+
+    ifm_engine::scan::scan(&f.conn, None, None, false).unwrap();
+    ifm_engine::detect::detect(&f.conn, None).unwrap();
+    let analyzed = ifm_engine::analyze::analyze(&f.conn, None, None).unwrap();
+    let reports = analyzed["reports"].as_array().unwrap();
+    let py_rep = reports.iter().find(|r| r["kind"] == "python").unwrap();
+    assert!(
+        py_rep["blind_spots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b == "dynamic_imports")
+    );
+    assert!(!py_rep["not_inspected"].as_array().unwrap().is_empty());
+
+    let helper_status: String = f
+        .conn
+        .query_row("SELECT status FROM files WHERE name='helper.rs'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(helper_status, "DEPENDENCY_TARGET");
+}
+
+#[test]
+fn metadata_rules_duplicates_and_disguised_exe_safety() {
+    let f = make_fixture("meta-dup");
+    // Duplicate pair (exact same content) + same-size different-content
+    write_file(&f.downloads.join("dup_a.txt"), "exact-same-payload-12345");
+    write_file(&f.downloads.join("dup_b.txt"), "exact-same-payload-12345");
+    write_file(&f.downloads.join("diff_c.txt"), "different--payload-12345");
+
+    // Disguised PE executable with .pdf extension
+    #[allow(clippy::disallowed_methods)]
+    std::fs::write(
+        f.downloads.join("sneaky.pdf"),
+        b"MZ\x90\x00not-really-a-pdf",
+    )
+    .unwrap();
+    // Disguised double extension
+    write_file(&f.downloads.join("invoice.pdf.exe"), "fake-exe");
+
+    // EXIF JPEG -> Photos/Camera
+    let mut jpg = vec![0xFFu8, 0xD8, 0xFF, 0xE1, 0x00, 0x0A];
+    jpg.extend_from_slice(b"Exif\0\0\0\0");
+    jpg.extend_from_slice(&[
+        0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x0B, 0xB8, 0x0F, 0xA0, 0x03, 0x01, 0x11, 0x00,
+    ]);
+    #[allow(clippy::disallowed_methods)]
+    std::fs::write(f.downloads.join("IMG_0001.jpg"), &jpg).unwrap();
+
+    // Named screenshot PNG -> Photos/Screenshots
+    let mut png = Vec::new();
+    png.extend_from_slice(b"\x89PNG\r\n\x1A\n");
+    png.extend_from_slice(&13u32.to_be_bytes());
+    png.extend_from_slice(b"IHDR");
+    png.extend_from_slice(&1920u32.to_be_bytes());
+    png.extend_from_slice(&1080u32.to_be_bytes());
+    #[allow(clippy::disallowed_methods)]
+    std::fs::write(f.downloads.join("Screenshot 2026.png"), &png).unwrap();
+
+    ifm_engine::scan::scan(&f.conn, None, None, false).unwrap();
+    ifm_engine::detect::detect(&f.conn, None).unwrap();
+    ifm_engine::analyze::analyze(&f.conn, None, None).unwrap();
+    let cls = ifm_engine::classify::classify(&f.conn, None, false, None).unwrap();
+    assert_eq!(cls["duplicates"], 1);
+
+    // Both duplicate files remain on disk (SF-04)
+    assert!(f.downloads.join("dup_a.txt").exists());
+    assert!(f.downloads.join("dup_b.txt").exists());
+    let dup_b_status: String = f
+        .conn
+        .query_row("SELECT status FROM files WHERE name='dup_b.txt'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(dup_b_status, "DUPLICATE");
+
+    let diff_c_status: String = f
+        .conn
+        .query_row(
+            "SELECT status FROM files WHERE name='diff_c.txt'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(diff_c_status, "INDEPENDENT");
+
+    // Disguised PE and double-extension held in REVIEW with R-SAFE-005
+    for bad_name in ["sneaky.pdf", "invoice.pdf.exe"] {
+        let (status, rule): (String, String) = f
+            .conn
+            .query_row(
+                "SELECT f.status, c.rule_id FROM files f JOIN classifications c ON c.file_id=f.id WHERE f.name=?1",
+                params![bad_name],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "REVIEW");
+        assert_eq!(rule, "R-SAFE-005");
+    }
+
+    // EXIF photo -> Photos/Camera; screenshot -> Photos/Screenshots
+    let cam_sub: Option<String> = f
+        .conn
+        .query_row(
+            "SELECT c.subcategory FROM files f JOIN classifications c ON c.file_id=f.id WHERE f.name='IMG_0001.jpg'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(cam_sub.as_deref(), Some("Camera"));
+    let shot_sub: Option<String> = f
+        .conn
+        .query_row(
+            "SELECT c.subcategory FROM files f JOIN classifications c ON c.file_id=f.id WHERE f.name='Screenshot 2026.png'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(shot_sub.as_deref(), Some("Screenshots"));
+}
+
+#[test]
+fn mock_ollama_tier3_classifies_caches_and_respects_protection() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::thread;
+
+    let f = make_fixture("ollama-t3");
+    #[allow(clippy::disallowed_methods)]
+    std::fs::write(f.downloads.join("sneaky.pdf"), b"MZ\x90\x00disguised").unwrap();
+    ifm_engine::scan::scan(&f.conn, None, None, false).unwrap();
+    ifm_engine::detect::detect(&f.conn, None).unwrap();
+    ifm_engine::analyze::analyze(&f.conn, None, None).unwrap();
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let generate_calls = Arc::new(AtomicUsize::new(0));
+    let calls_bg = Arc::clone(&generate_calls);
+    let handle = thread::spawn(move || {
+        // Serve up to 6 requests (2 tags + generate calls)
+        for _ in 0..4 {
+            let Ok((mut stream, _)) = listener.accept() else {
+                break;
+            };
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let body = if req.starts_with("GET /api/tags") {
+                r#"{"models":[{"name":"qwen3.5:9b"}]}"#.to_string()
+            } else {
+                calls_bg.fetch_add(1, Ordering::SeqCst);
+                let inner = r#"{"category":"Documents","subcategory":"Notes","confidence":0.91,"reason":"Mock AI classified unknown file"}"#;
+                serde_json::json!({ "response": inner }).to_string()
+            };
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(resp.as_bytes());
+            let _ = stream.flush();
+        }
+    });
+
+    let base_url = format!("http://127.0.0.1:{port}");
+    // First run: calls /api/tags + /api/generate for weird.xyz (NOT sneaky.pdf or myapp)
+    let first = ifm_engine::classify::classify_with_options(
+        &f.conn,
+        ifm_engine::classify::ClassifyOptions {
+            scan_id: None,
+            ai: true,
+            model: Some("qwen3.5:9b".into()),
+            ollama_base_url: Some(base_url.clone()),
+            limit: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(first["ai_classified"], 1);
+    assert_eq!(first["ai_cache_hits"], 0);
+    assert_eq!(generate_calls.load(Ordering::SeqCst), 1);
+
+    // Disguised sneaky.pdf must still be REVIEW (AI cannot override safety holds)
+    let sneaky_status: String = f
+        .conn
+        .query_row(
+            "SELECT status FROM files WHERE name='sneaky.pdf'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(sneaky_status, "REVIEW");
+
+    // Second run: cache hit, zero extra /api/generate calls
+    let second = ifm_engine::classify::classify_with_options(
+        &f.conn,
+        ifm_engine::classify::ClassifyOptions {
+            scan_id: None,
+            ai: true,
+            model: Some("qwen3.5:9b".into()),
+            ollama_base_url: Some(base_url),
+            limit: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(second["ai_classified"], 1);
+    assert_eq!(second["ai_cache_hits"], 1);
+    assert_eq!(generate_calls.load(Ordering::SeqCst), 1);
+    drop(handle);
 }

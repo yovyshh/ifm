@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="dark" />
-  <title>ifm — Intelligent File Manager</title>
+  <meta name="color-scheme" content="dark light" />
+  <title>ifm — terminal file organizer</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,212 +19,291 @@
     <button type="button" id="btn-go-recovery" class="btn btn-danger">Open Execution History</button>
   </div>
 
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Primary Navigation">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">[ifm]</div>
-        <div class="brand-text">
-          <strong>ifm</strong>
-          <span>Safe File Organizer</span>
-        </div>
+  <!-- Minimal Frameless TUI Top Bar -->
+  <header class="tui-topbar" id="win-drag-region" aria-label="Top Controls">
+    <div class="tui-topbar-left">
+      <button type="button" id="btn-top-home" class="tui-corner-btn tui-home-btn hidden" title="Return to main menu">
+        <span class="tui-prompt" aria-hidden="true">&#x2190;</span>
+        <span>home</span>
+      </button>
+      <button type="button" id="btn-file-router" class="tui-corner-btn" aria-expanded="false" aria-controls="file-router-drawer">
+        <span class="tui-prompt" aria-hidden="true">&gt;</span>
+        <span>file router</span>
+        <span id="router-scope-badge" class="tui-scope-pill">unconfigured</span>
+      </button>
+    </div>
+    <div class="tui-topbar-center" title="Drag to move window · double-click to maximize">
+      <span id="router-path-preview" class="tui-path-preview"></span>
+    </div>
+    <div class="tui-topbar-right">
+      <button type="button" id="btn-refresh-all" class="tui-corner-btn tui-icon-btn" title="Refresh catalog & status" aria-label="Refresh">
+        <span class="tui-prompt" aria-hidden="true">&#x21BB;</span>
+        <span>refresh</span>
+      </button>
+      <button type="button" id="btn-top-settings" class="tui-corner-btn">
+        <span>settings</span>
+        <span class="tui-prompt" aria-hidden="true">[*]</span>
+      </button>
+      <div class="win-controls" aria-label="Window Controls">
+        <button type="button" id="btn-win-min" class="win-ctrl-btn" title="Minimize" aria-label="Minimize window">&#x2500;</button>
+        <button type="button" id="btn-win-max" class="win-ctrl-btn" title="Maximize / Restore" aria-label="Maximize window">&#x25A1;</button>
+        <button type="button" id="btn-win-close" class="win-ctrl-btn win-ctrl-close" title="Close" aria-label="Close window">&#x00D7;</button>
       </div>
-      <nav class="nav-list" aria-label="Sections">
-        <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
-        <button type="button" class="nav-btn active" data-section="overview" aria-current="page">
-          <span class="nav-icon" aria-hidden="true">[#]</span>
-          <span class="nav-label">Overview</span>
-          <kbd class="nav-key">1</kbd>
-        </button>
-        <button type="button" class="nav-btn" data-section="inventory">
-          <span class="nav-icon" aria-hidden="true">[=]</span>
-          <span class="nav-label">File Inventory</span>
-          <kbd class="nav-key">2</kbd>
-        </button>
-        <button type="button" class="nav-btn" data-section="projects">
-          <span class="nav-icon" aria-hidden="true">[+]</span>
-          <span class="nav-label">Project Detection</span>
-          <kbd class="nav-key">3</kbd>
-        </button>
-        <button type="button" class="nav-btn" data-section="graph">
-          <span class="nav-icon" aria-hidden="true">[o]</span>
-          <span class="nav-label">Dependency Graph</span>
-          <kbd class="nav-key">4</kbd>
-        </button>
-        <button type="button" class="nav-btn" data-section="plan">
-          <span class="nav-icon" aria-hidden="true">[>]</span>
-          <span class="nav-label">Organization Plan</span>
-          <kbd class="nav-key">5</kbd>
-        </button>
-        <button type="button" class="nav-btn" data-section="history">
-          <span class="nav-icon" aria-hidden="true">[~]</span>
-          <span class="nav-label">Execution History</span>
-          <kbd class="nav-key">6</kbd>
-        </button>
-        <button type="button" class="nav-btn" data-section="settings">
-          <span class="nav-icon" aria-hidden="true">[*]</span>
-          <span class="nav-label">Settings</span>
-          <kbd class="nav-key">7</kbd>
-        </button>
-      </nav>
-      <div class="ascii-art-wrap" aria-hidden="true">
-        <pre id="ascii-art" class="ascii-art" aria-hidden="true">
-   .  .    .   .    .  .    
-     .   .  .  .  .   .     
-  .  .  .: ::::: :.  .  .   
-   .  .:+********+: .   .   
-  .   .:+*########*+:   .   
-  .  .:+*#......#*+: .  .   
- .  . :+*########*+:  .  .  
-    .  :+*#......#*+:  .    
-  .   .:+*########*+:   .   
-   .  . :+*#......#*+:  .   
-  .  .   .:::::::.   .  .   
-    .    .   .   .    .     </pre>
-        <span class="ascii-caption">// order from chaos<span class="ascii-caret">_</span></span>
-      </div>
-      <div class="sidebar-footer">
-        <div class="sidebar-status-row">
-          <span class="status-dot" id="status-dot" aria-hidden="true"></span>
-          <span id="sidebar-status" class="muted-small">Ready</span>
-        </div>
-        <div class="sidebar-privacy">Local-only · Dry-run default</div>
-      </div>
-    </aside>
+    </div>
+  </header>
 
+  <!-- File Router Drawer (Safety-First Scope Switcher) -->
+  <div id="file-router-drawer" class="router-drawer hidden" role="region" aria-label="File Router">
+    <div class="router-drawer-inner">
+      <div class="router-drawer-head">
+        <div class="router-drawer-title">
+          <span class="tui-prompt">//</span>
+          <strong>FILE ROUTER</strong>
+          <span class="muted-small">choose folder scope or entire window (safety first)</span>
+        </div>
+        <button type="button" id="btn-close-router" class="btn btn-ghost">[x] close</button>
+      </div>
+
+      <div class="router-mode-row" role="radiogroup" aria-label="Router scope mode">
+        <button type="button" id="btn-scope-folder" class="router-mode-btn active" data-scope="folder">
+          <span class="router-mode-key">[1]</span>
+          <span>
+            <strong>Custom Folder Route</strong>
+            <small>Scan specific folder(s) into a target directory</small>
+          </span>
+        </button>
+        <button type="button" id="btn-scope-window" class="router-mode-btn" data-scope="window">
+          <span class="router-mode-key">[2]</span>
+          <span>
+            <strong>Entire Window (Safe User Scope)</strong>
+            <small>Desktop, Downloads, Documents, Pictures, Videos, Music</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="router-safety-note">
+        <span class="tui-prompt">[SAFETY FIRST]</span>
+        System directories (<code>C:\Windows</code>, <code>Program Files</code>, <code>ProgramData</code>, <code>$Recycle.Bin</code>, <code>WindowsApps</code>), detected code/creative projects, and dependencies are always hard-blocked and left untouched.
+      </div>
+
+      <div class="router-fields">
+        <div class="field">
+          <div class="field-head-row">
+            <span>Scan Folders</span>
+            <button type="button" id="btn-router-add-folder" class="btn btn-primary btn-xs">+ add folder</button>
+          </div>
+          <div id="router-folder-chips" class="folder-chips" aria-live="polite"></div>
+          <textarea id="router-roots" class="hidden" rows="2" aria-hidden="true"></textarea>
+        </div>
+        <div class="field">
+          <div class="field-head-row">
+            <span>Target Folder (optional)</span>
+            <div class="actions">
+              <button type="button" id="btn-router-clear-target" class="btn btn-ghost btn-xs hidden" title="Clear custom target">[x]</button>
+              <button type="button" id="btn-router-pick-target" class="btn btn-xs">browse…</button>
+            </div>
+          </div>
+          <input id="router-target" type="text" placeholder="Optional — leave blank to organize inside the same folder" readonly />
+        </div>
+      </div>
+
+      <div class="actions router-actions">
+        <button type="button" id="btn-router-clear" class="btn btn-ghost">Clear All</button>
+        <button type="button" id="btn-router-save" class="btn btn-primary">Apply File Router</button>
+        <button type="button" id="btn-router-cancel" class="btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Single-Panel Terminal Workspace -->
+  <div class="app-shell">
     <main class="content">
       <div id="toast" class="toast hidden" role="status"></div>
 
       <!-- 1. Overview -->
       <section id="section-overview" class="section-panel active">
-        <header class="section-header">
-          <div>
-            <h1>Overview</h1>
-            <p class="muted">Your one-click organizer — scan, review, and move safely.</p>
-          </div>
-        </header>
+        <div class="tui-home-stage">
+          <div class="organizer-hero tui-centerpiece">
+            <div class="ascii-art-wrap">
+              <pre id="ascii-art" class="ascii-art" aria-hidden="true">██████╗  ███████╗  ███╗   ███╗
+╚═██╔═╝  ██╔════╝  ████╗ ████║
+  ██║    █████╗    ██╔████╔██║
+  ██║    ██╔══╝    ██║╚██╔╝██║
+██████╗  ██║       ██║ ╚═╝ ██║
+╚═════╝  ╚═╝       ╚═╝     ╚═╝</pre>
+            </div>
 
-        <div class="organizer-hero panel">
-          <div class="organizer-eyebrow">// organizer</div>
-          <h2 id="org-headline">Loading…</h2>
-          <p id="org-subcopy" class="muted">Checking your folders…</p>
-          <div class="actions organizer-actions">
-            <button type="button" id="btn-organize" class="btn btn-primary btn-organize">Organize Files</button>
-            <button type="button" id="btn-org-recovery" class="btn hidden">Review recovery</button>
-            <button type="button" id="btn-refresh-all" class="btn">Refresh</button>
+            <div class="tui-home-pick-row">
+              <button type="button" id="btn-home-select-folder" class="btn tui-select-folder-btn">
+                <span class="tui-prompt" aria-hidden="true">[+]</span>
+                <span>Select Folder</span>
+              </button>
+            </div>
+
+            <div class="organize-brace-wrap">
+              <span class="tui-brace tui-brace-l" aria-hidden="true">{</span>
+              <button type="button" id="btn-organize" class="btn btn-primary btn-organize">organize</button>
+              <span class="tui-brace tui-brace-r" aria-hidden="true">}</span>
+            </div>
+
+            <div id="tui-hero-status" class="tui-hero-status hidden">
+              <h2 id="org-headline" class="tui-status-line">Loading…</h2>
+              <p id="org-subcopy" class="muted-small hidden">Checking your folders…</p>
+            </div>
+
+            <div class="actions organizer-actions">
+              <button type="button" id="btn-org-recovery" class="btn btn-danger hidden">Review recovery</button>
+            </div>
           </div>
+
+          <!-- OpenCode-Style Pixel-Art Stage & Live In-App File Moving View -->
+          <div id="org-activity" class="org-activity hidden">
+            <div id="scan-stage" class="panel pixel-stage hidden" data-pixel-kind="scan" data-pixel-state="idle">
+              <div class="pixel-stage-head">
+                <div class="pixel-stage-title">
+                  <span class="tui-prompt">&gt;_</span>
+                  <h2>SCAN MATRIX</h2>
+                </div>
+                <span id="scan-stage-label" class="pixel-label" role="status" aria-live="polite">Scanner idle</span>
+              </div>
+              <div class="pixel-viewport" aria-hidden="true">
+                <div id="scan-grid" class="pixel-grid" data-cols="28" data-rows="7"></div>
+                <span class="pixel-beam"></span>
+              </div>
+              <div id="scan-progress" class="pixel-bar" aria-hidden="true"></div>
+            </div>
+
+            <div id="exec-stage" class="panel pixel-stage hidden" data-pixel-kind="exec" data-pixel-state="idle">
+              <div class="pixel-stage-head">
+                <div class="pixel-stage-title">
+                  <span class="tui-prompt">&gt;_</span>
+                  <h2>ORGANIZE ENGINE</h2>
+                </div>
+                <span id="exec-stage-label" class="pixel-label" role="status" aria-live="polite">Execution idle</span>
+              </div>
+              <div class="pixel-viewport" aria-hidden="true">
+                <div id="exec-grid" class="pixel-grid" data-cols="28" data-rows="7"></div>
+                <span class="pixel-beam"></span>
+              </div>
+              <div id="exec-progress" class="pixel-bar" aria-hidden="true"></div>
+            </div>
+
+            <!-- Live In-App Visual File Router Stream -->
+            <div id="live-move-stage" class="panel live-move-stage hidden" aria-live="polite">
+              <div class="live-move-head">
+                <div class="pixel-stage-title">
+                  <span class="tui-prompt">[LIVE]</span>
+                  <h2>FILE ROUTING STREAM</h2>
+                </div>
+                <div class="actions">
+                  <span id="live-move-counter" class="pixel-label">0 / 0 verified</span>
+                  <button type="button" id="btn-toggle-move-log" class="btn btn-ghost btn-xs">[ log ]</button>
+                </div>
+              </div>
+              <div class="live-router-visual">
+                <div class="live-col live-col-src">
+                  <div class="live-col-label">SOURCE QUEUE</div>
+                  <div id="live-src-list" class="live-slot-list"></div>
+                </div>
+                <div class="live-col live-col-pipe" aria-hidden="true">
+                  <div class="live-col-label">ROUTING CONDUIT</div>
+                  <div id="live-pipe-lanes" class="live-pipe-lanes"></div>
+                </div>
+                <div class="live-col live-col-dst">
+                  <div class="live-col-label">TARGET BUCKETS</div>
+                  <div id="live-dst-buckets" class="live-bucket-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="moving-panel" class="panel moving-panel hidden">
+              <div class="moving-head">
+                <h2>Live Transfer Log</h2>
+                <span id="moving-summary" class="moving-summary muted-small">Waiting…</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>File</th>
+                      <th>Destination</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="moving-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="org-result" class="panel org-result hidden" role="status" aria-live="polite">
+            <h2 id="org-result-title"></h2>
+            <p id="org-result-detail" class="muted"></p>
+            <div class="actions">
+              <button type="button" id="org-result-action" class="btn hidden">Open Execution History</button>
+            </div>
+          </div>
+
+          <!-- Compact TUI Summary Drawer (hidden until a run completes) -->
+          <details id="overview-technical" class="panel organizer-details tui-drawer-details hidden">
+            <summary id="overview-summary-label">session summary</summary>
+            <div class="org-stats" aria-label="What will happen to your files">
+              <div class="panel org-stat org-stat-move">
+                <div id="org-stat-move-label" class="org-stat-label">Will move</div>
+                <div id="org-stat-move" class="org-stat-value">—</div>
+                <div class="muted-small">Ready to sort</div>
+              </div>
+              <div class="panel org-stat org-stat-keep">
+                <div class="org-stat-label">Kept untouched</div>
+                <div id="org-stat-keep" class="org-stat-value">—</div>
+                <div class="muted-small">Projects &amp; deps</div>
+              </div>
+              <div class="panel org-stat org-stat-review">
+                <div class="org-stat-label">Needs review</div>
+                <div id="org-stat-review" class="org-stat-value">—</div>
+                <div class="muted-small">Held safely</div>
+              </div>
+              <div class="panel org-stat org-stat-duplicate">
+                <div class="org-stat-label">Duplicates</div>
+                <div id="org-stat-duplicate" class="org-stat-value">—</div>
+                <div class="muted-small">Report only</div>
+              </div>
+            </div>
+
+            <div class="org-kept-panel">
+              <h3>Kept untouched</h3>
+              <p class="muted-small">Marked <span class="outcome-marker">[KEPT]</span> files stay where they are — project and dependency files are never moved.</p>
+              <div id="org-kept-list" class="org-kept-list"></div>
+            </div>
+
+            <div class="cards-grid">
+              <div class="card">
+                <div class="card-label">Inventoried Files</div>
+                <div id="stat-files" class="card-value">0</div>
+                <div id="stat-bytes" class="muted-small">0 B</div>
+              </div>
+              <div class="card">
+                <div class="card-label">Protected Projects</div>
+                <div id="stat-projects" class="card-value">0</div>
+                <div id="stat-edges" class="muted-small">0 dependency edges</div>
+              </div>
+              <div class="card">
+                <div class="card-label">Needs Manual Review</div>
+                <div id="stat-review" class="card-value">0</div>
+                <div class="muted-small">Held safely until resolved</div>
+              </div>
+              <div class="card">
+                <div class="card-label">Latest Plan</div>
+                <div id="stat-plan-status" class="card-value">None</div>
+                <div id="stat-plan-id" class="muted-small mono">—</div>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>Status Breakdown</h3>
+              <div id="overview-status-breakdown" class="kv-list"></div>
+            </div>
+          </details>
         </div>
-
-        <div id="org-result" class="panel org-result hidden" role="status" aria-live="polite">
-          <h2 id="org-result-title"></h2>
-          <p id="org-result-detail" class="muted"></p>
-          <div class="actions">
-            <button type="button" id="org-result-action" class="btn hidden">Open Execution History</button>
-          </div>
-        </div>
-
-        <div class="org-stats" aria-label="What will happen to your files">
-          <div class="panel org-stat org-stat-move">
-            <div id="org-stat-move-label" class="org-stat-label">Will move</div>
-            <div id="org-stat-move" class="org-stat-value">—</div>
-            <div class="muted-small">Files ready to sort into folders</div>
-          </div>
-          <div class="panel org-stat org-stat-keep">
-            <div class="org-stat-label">Kept untouched</div>
-            <div id="org-stat-keep" class="org-stat-value">—</div>
-            <div class="muted-small">Projects and dependencies stay in place</div>
-          </div>
-          <div class="panel org-stat org-stat-review">
-            <div class="org-stat-label">Needs review</div>
-            <div id="org-stat-review" class="org-stat-value">—</div>
-            <div class="muted-small">Nothing moves until you decide</div>
-          </div>
-          <div class="panel org-stat org-stat-duplicate">
-            <div class="org-stat-label">Duplicates</div>
-            <div id="org-stat-duplicate" class="org-stat-value">—</div>
-            <div class="muted-small">Report only — not moved</div>
-          </div>
-        </div>
-
-        <div class="panel org-kept-panel">
-          <h2>Kept untouched</h2>
-          <p class="muted">Marked <span class="outcome-marker">[KEPT]</span> files stay where they are — project and dependency files are never moved.</p>
-          <div id="org-kept-list" class="org-kept-list"></div>
-        </div>
-
-        <div id="org-activity" class="org-activity">
-          <div id="scan-stage" class="panel pixel-stage" data-pixel-kind="scan" data-pixel-state="idle">
-            <div class="pixel-stage-head">
-              <h2>Scan Matrix</h2>
-              <span id="scan-stage-label" class="pixel-label" role="status" aria-live="polite">Scanner idle</span>
-            </div>
-            <div class="pixel-viewport" aria-hidden="true">
-              <div id="scan-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
-              <span class="pixel-beam"></span>
-            </div>
-            <div id="scan-progress" class="pixel-bar" aria-hidden="true"></div>
-          </div>
-
-          <div id="exec-stage" class="panel pixel-stage" data-pixel-kind="exec" data-pixel-state="idle">
-            <div class="pixel-stage-head">
-              <h2>Execution Matrix</h2>
-              <span id="exec-stage-label" class="pixel-label" role="status" aria-live="polite">Execution idle</span>
-            </div>
-            <div class="pixel-viewport" aria-hidden="true">
-              <div id="exec-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
-              <span class="pixel-beam"></span>
-            </div>
-            <div id="exec-progress" class="pixel-bar" aria-hidden="true"></div>
-          </div>
-
-          <div id="moving-panel" class="panel moving-panel hidden">
-            <div class="moving-head">
-              <h2>Moving files</h2>
-              <span id="moving-summary" class="moving-summary muted-small">Waiting…</span>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Destination</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody id="moving-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <details id="overview-technical" class="panel organizer-details">
-          <summary>Technical details</summary>
-          <div class="cards-grid">
-            <div class="card">
-              <div class="card-label">Inventoried Files</div>
-              <div id="stat-files" class="card-value">0</div>
-              <div id="stat-bytes" class="muted-small">0 B</div>
-            </div>
-            <div class="card">
-              <div class="card-label">Protected Projects</div>
-              <div id="stat-projects" class="card-value">0</div>
-              <div id="stat-edges" class="muted-small">0 dependency edges</div>
-            </div>
-            <div class="card">
-              <div class="card-label">Needs Manual Review</div>
-              <div id="stat-review" class="card-value">0</div>
-              <div class="muted-small">Held safely until resolved</div>
-            </div>
-            <div class="card">
-              <div class="card-label">Latest Plan</div>
-              <div id="stat-plan-status" class="card-value">None</div>
-              <div id="stat-plan-id" class="muted-small mono">—</div>
-            </div>
-          </div>
-          <div class="panel">
-            <h2>Status Breakdown</h2>
-            <div id="overview-status-breakdown" class="kv-list"></div>
-          </div>
-        </details>
       </section>
 
       <!-- 2. File Inventory -->
@@ -430,21 +509,53 @@
         <header class="section-header">
           <div>
             <h1>Settings</h1>
-            <p class="muted">Choose which folders to organize, where moved files go, and optional local AI.</p>
+            <p class="muted">Theme, terminal UI preferences, file router paths, and optional local AI.</p>
           </div>
         </header>
 
+        <div class="panel tui-settings-panel">
+          <h2>Appearance &amp; Terminal UI</h2>
+          <div class="settings-ui-grid">
+            <label class="field">
+              <span>Theme Mode</span>
+              <select id="set-theme-mode" aria-label="Theme mode">
+                <option value="dark">Dark (#161616 Terminal)</option>
+                <option value="light">Light (Paper Terminal)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Terminal Accent</span>
+              <select id="set-accent-mode" aria-label="Terminal accent">
+                <option value="lime">Phosphor Lime (#c8f56a)</option>
+                <option value="cyan">Terminal Cyan (#6ae8f5)</option>
+                <option value="amber">CRT Amber (#ffc857)</option>
+                <option value="mono">Pure Monochrome</option>
+              </select>
+            </label>
+            <label class="checkbox-inline" title="Toggle 20-second IFM logo loop and pixel-art motion">
+              <input type="checkbox" id="chk-ui-motion" checked />
+              Enable TUI Animations (20s IFM loop &amp; pixel matrix)
+            </label>
+          </div>
+        </div>
+
         <div class="split-grid">
           <div class="panel">
-            <h2>Catalog Folders</h2>
-            <label class="field">
-              <span>Scan Roots (one absolute Windows path per line)</span>
+            <h2>Catalog Folders (File Router)</h2>
+            <div class="field">
+              <div class="field-head-row">
+                <span>Scan Roots (one absolute Windows path per line)</span>
+                <button type="button" id="btn-set-add-folder" class="btn btn-xs">+ add folder</button>
+              </div>
               <textarea id="set-roots" rows="4" placeholder="C:\Users\You\Downloads"></textarea>
-            </label>
-            <label class="field">
-              <span>Target Root (must not be inside a scan root)</span>
+            </div>
+            <div class="field">
+              <div class="field-head-row">
+                <span>Target Root (must not be inside a scan root)</span>
+                <button type="button" id="btn-set-pick-target" class="btn btn-xs">browse…</button>
+              </div>
               <input id="set-target" type="text" placeholder="D:\Organized" />
-            </label>
+            </div>
             <div class="actions">
               <button type="button" id="btn-save-settings" class="btn btn-primary">Validate &amp; Save</button>
             </div>
@@ -476,6 +587,48 @@
       </section>
     </main>
   </div>
+
+  <!-- Ultra-Minimal TUI Bottom Statusline (7-section nav collapsed behind [ inspect ]) -->
+  <footer class="tui-statusline" aria-label="Primary Navigation">
+    <div class="tui-status-left">
+      <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+      <span id="sidebar-status" class="muted-small">Ready</span>
+    </div>
+    <nav id="tui-nav-drawer" class="nav-list is-collapsed" aria-label="Sections">
+      <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
+      <button type="button" class="nav-btn active" data-section="overview" aria-current="page">
+        <span class="nav-icon" aria-hidden="true">[1]</span>
+        <span class="nav-label">Overview</span>
+      </button>
+      <button type="button" class="nav-btn" data-section="inventory">
+        <span class="nav-icon" aria-hidden="true">[2]</span>
+        <span class="nav-label">File Inventory</span>
+      </button>
+      <button type="button" class="nav-btn" data-section="projects">
+        <span class="nav-icon" aria-hidden="true">[3]</span>
+        <span class="nav-label">Project Detection</span>
+      </button>
+      <button type="button" class="nav-btn" data-section="graph">
+        <span class="nav-icon" aria-hidden="true">[4]</span>
+        <span class="nav-label">Dependency Graph</span>
+      </button>
+      <button type="button" class="nav-btn" data-section="plan">
+        <span class="nav-icon" aria-hidden="true">[5]</span>
+        <span class="nav-label">Organization Plan</span>
+      </button>
+      <button type="button" class="nav-btn" data-section="history">
+        <span class="nav-icon" aria-hidden="true">[6]</span>
+        <span class="nav-label">Execution History</span>
+      </button>
+      <button type="button" class="nav-btn" data-section="settings">
+        <span class="nav-icon" aria-hidden="true">[7]</span>
+        <span class="nav-label">Settings</span>
+      </button>
+    </nav>
+    <div class="tui-status-right">
+      <button type="button" id="btn-toggle-inspect" class="btn btn-ghost btn-xs" aria-expanded="false" aria-controls="tui-nav-drawer">[ inspect ]</button>
+    </div>
+  </footer>
 
   <!-- Explicit Approval Confirmation Dialog -->
   <dialog id="approval-dialog" class="modal">

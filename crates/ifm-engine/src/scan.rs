@@ -73,7 +73,15 @@ pub fn scan(
         None => new_id("scan"),
     };
     let policy_hash = crate::config::compute_policy_hash(&roots, &cfg.target_root);
+    for root in &roots {
+        if let Some(reason) = ifm_core::guard::blocked_system_path(root) {
+            return Err(AppError::safety(format!(
+                "refusing hard-blocked system path ({reason}): {root}"
+            )));
+        }
+    }
     let started = now_utc();
+    const BATCH_SIZE: u64 = 5_000;
     conn.execute_batch("BEGIN IMMEDIATE")?;
     let outcome = (|| -> Result<Value, AppError> {
         conn.execute(
@@ -85,6 +93,7 @@ pub fn scan(
         let mut protected = 0u64;
         let mut reparse = 0u64;
         let mut errors = 0u64;
+        let mut batch_ops = 0u64;
         let mut seen_paths = BTreeSet::new();
         for root in &roots {
             let root_path = PathBuf::from(root);
@@ -124,9 +133,15 @@ pub fn scan(
                     let is_reparse = facts.is_reparse;
                     let is_placeholder = facts.is_placeholder;
                     let is_offline = facts.is_offline;
-                    let blocked = is_reparse || is_placeholder || is_offline;
+                    let is_sys_blocked =
+                        ifm_core::guard::blocked_system_path(&facts.path.to_string_lossy())
+                            .is_some();
+                    let is_suspicious = ifm_core::guard::suspicious_filename(&name).is_some();
+                    let blocked = is_reparse || is_placeholder || is_offline || is_sys_blocked;
                     let status = if blocked || facts.is_dir {
                         "PROTECTED"
+                    } else if is_suspicious {
+                        "REVIEW"
                     } else {
                         "INDEPENDENT"
                     };
@@ -156,6 +171,21 @@ pub fn scan(
                         }
                     } else {
                         total_files += 1;
+                    }
+                    batch_ops += 1;
+                    if batch_ops >= BATCH_SIZE {
+                        let cursor = json!({
+                            "files": total_files,
+                            "dirs": total_dirs,
+                            "pending_dirs": stack.len()
+                        })
+                        .to_string();
+                        conn.execute(
+                            "UPDATE scan_roots SET cursor_json=?1 WHERE id=?2",
+                            params![cursor, sr_id],
+                        )?;
+                        conn.execute_batch("COMMIT; BEGIN IMMEDIATE;")?;
+                        batch_ops = 0;
                     }
                 }
             }

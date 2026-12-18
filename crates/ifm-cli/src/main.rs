@@ -81,14 +81,17 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Classify files with Tier 1 rules and Tier 2 fallback
+    /// Classify files with Tier 1 rules, Tier 2 fallback, and optional Tier 3 local AI
     Classify {
         /// Scan id (defaults to latest)
         #[arg(long)]
         scan_id: Option<String>,
-        /// Request optional Tier 3 AI (disabled in this build)
+        /// Enable optional localhost-only Tier 3 Ollama AI for Tier 2 review items
         #[arg(long)]
         ai: bool,
+        /// Optional Ollama model name (defaults to qwen3.5:9b)
+        #[arg(long)]
+        model: Option<String>,
         /// Limit number of files classified
         #[arg(long)]
         limit: Option<usize>,
@@ -200,6 +203,30 @@ enum Commands {
         #[command(subcommand)]
         action: ReviewAction,
     },
+    /// Inspect or test localhost Ollama models (read-only)
+    Models {
+        #[command(subcommand)]
+        action: ModelsAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum ModelsAction {
+    /// List models reported by localhost Ollama
+    List {
+        /// Emit JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a synthetic classification smoke test against a localhost Ollama model
+    Test {
+        /// Model name (defaults to qwen3.5:9b)
+        #[arg(long)]
+        model: Option<String>,
+        /// Emit JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -310,6 +337,16 @@ fn run(cli: Cli) -> Result<(), AppError> {
             }
             return Ok(());
         }
+        Commands::Models { action } => match action {
+            ModelsAction::List { json } => {
+                let v = ifm_engine::classify::models_list();
+                return print_value(&v, json);
+            }
+            ModelsAction::Test { model, json } => {
+                let v = ifm_engine::classify::models_test(model.as_deref())?;
+                return print_value(&v, json);
+            }
+        },
         other => other,
     };
     let db_path = cli.db.unwrap_or_else(ifm_engine::default_db_path);
@@ -344,10 +381,20 @@ fn run(cli: Cli) -> Result<(), AppError> {
         Commands::Classify {
             scan_id,
             ai,
+            model,
             limit,
             json,
         } => {
-            let v = ifm_engine::classify::classify(&conn, scan_id.as_deref(), ai, limit)?;
+            let v = ifm_engine::classify::classify_with_options(
+                &conn,
+                ifm_engine::classify::ClassifyOptions {
+                    scan_id,
+                    ai,
+                    model,
+                    ollama_base_url: None,
+                    limit,
+                },
+            )?;
             print_value(&v, json)
         }
         Commands::Plan { scan_id, json } => {
@@ -396,7 +443,7 @@ fn run(cli: Cli) -> Result<(), AppError> {
             let v = ifm_engine::query::history(&conn, limit)?;
             print_value(&v, json)
         }
-        Commands::Doctor { .. } => Ok(()),
+        Commands::Doctor { .. } | Commands::Models { .. } => Ok(()),
         Commands::Review { action } => match action {
             ReviewAction::List { json } => {
                 let v = ifm_engine::query::review_list(&conn)?;
