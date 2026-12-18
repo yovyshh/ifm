@@ -50,3 +50,13 @@ Make `ifm-ui` visibly "ASCII-coded" in the spirit of the two references: monochr
 - Add/update Rust UI tests in `crates/ifm-ui/src/main.rs` pinning the ASCII hooks, local-only script/asset set, and reduced-motion CSS.
 - Temp Playwright smoke with the existing CSP and mocked Tauri fixtures: full/empty data, 1280x840 and 960x640, all 7 sections, dialog/toast, reduced motion, missing GSAP, contrast/layout screenshots to inspect.
 - Workspace gates: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo build -p ifm-ui`.
+
+## Addendum: pixelized scan and execution motion (2026-12-18)
+
+Requested after initial direction: animate scanning and execution with a pixelized visual language, informed by Pinterest inspiration (circular scanning HUDs, reacting pixel grids, retro pixel loading bars, terminal scan sweeps).
+
+- **Overview — Scan Matrix:** a compact panel with a generated pixel grid, segmented pixel progress strip, and sweep beam. Idle is quiet/static; while `cmd_run_analysis` is pending, cells pulse in a stepped wave and the beam sweeps across; the live status label reports `Scanning files...`, then `Scan complete` or `Scan failed`. Uses only the existing `Run Analysis & Build Plan` action; no new command.
+- **Plan — Execution Matrix:** the same visual component placed above Plan Items. Idle static; while `cmd_apply_plan` with `execute: true` is pending, cells ripple in a stepped wave and the beam sweeps; the live status label reports `Executing journaled moves...`, then `Execution verified` or `Execution failed`. Dry-run preview and approval do not trigger it. Existing confirmation dialog, approval hash, and safety flow are unchanged.
+- Grids are generated with plain DOM (`span.pixel-cell`, `span.pixel-tick`) and animated only while active via local GSAP timelines; no new dependencies and no continuous idle animations. Under `prefers-reduced-motion` or missing GSAP, stages show a static highlighted grid/bar and state label changes with no tweens or beam motion.
+- Labels use `role="status" aria-live="polite"`; decorative grids, beams, and ticks are `aria-hidden="true"`. Colors use existing lime/warn/danger tokens; no external assets.
+- Rust tests pin stage IDs/hooks/CSS and motion guards; temp Playwright smoke asserts active scan/execution states, completion/error labels, reduced-motion/no-GSAP fallback, and screenshots.
