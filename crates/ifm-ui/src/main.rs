@@ -376,4 +376,13 @@ mod tests {
         assert!(INDEX_HTML.contains("<meta name=\"color-scheme\" content=\"dark\""));
         assert!(STYLES_CSS.contains("prefers-reduced-motion"));
     }
+
+    #[test]
+    fn test_ui_motion_guards_and_reduced_motion() {
+        assert!(APP_JS.contains("window.gsap"));
+        assert!(APP_JS.contains("prefers-reduced-motion"));
+        assert!(APP_JS.contains("nav-indicator"));
+        assert!(APP_JS.contains("empty-cell"));
+        assert!(STYLES_CSS.contains("prefers-reduced-motion"));
+    }
 }
