@@ -3,7 +3,9 @@
   const reducedMotion = typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
     : { matches: false };
-  const motionOk = () => hasGsap && !reducedMotion.matches;
+  function motionOk() {
+    return hasGsap && !reducedMotion.matches;
+  }
 
   const invoke = (cmd, args = {}) => {
     if (window.__TAURI__ && window.__TAURI__.core) {
@@ -25,12 +27,56 @@
   function clearInlineMotion(el) {
     if (!el) return;
     if (hasGsap) {
-      gsap.set(el, { clearProps: "opacity,visibility,transform" });
+      gsap.set(el, { clearProps: "opacity,visibility,transform,clipPath" });
     } else {
       el.style.removeProperty("opacity");
       el.style.removeProperty("visibility");
       el.style.removeProperty("transform");
+      el.style.removeProperty("clipPath");
     }
+  }
+
+  function enhanceAsciiArt() {
+    const pre = $("ascii-art");
+    if (!pre) return;
+    const raw = pre.textContent;
+    const inkWeight = (ch) => {
+      if (ch === "#" || ch === "@") return 3;
+      if (ch === "+" || ch === "*") return 2;
+      if (":-=|/\\[]<>".includes(ch)) return 1;
+      return 0;
+    };
+    const frag = document.createDocumentFragment();
+    for (const ch of raw) {
+      if (/\s/.test(ch)) {
+        frag.appendChild(document.createTextNode(ch));
+      } else {
+        const span = document.createElement("span");
+        span.className = `ascii-glyph ascii-ink-${inkWeight(ch)}`;
+        span.textContent = ch;
+        frag.appendChild(span);
+      }
+    }
+    pre.textContent = "";
+    pre.appendChild(frag);
+  }
+
+  function animateAsciiArt() {
+    if (!motionOk()) return;
+    const pre = $("ascii-art");
+    if (!pre) return;
+    const glyphs = Array.from(pre.querySelectorAll(".ascii-glyph"));
+    if (glyphs.length === 0) return;
+    gsap.killTweensOf(glyphs);
+    gsap.fromTo(glyphs, { autoAlpha: 0 }, {
+      autoAlpha: 1,
+      duration: 0.32,
+      ease: "power1.out",
+      stagger: 0.002,
+      overwrite: "auto",
+      clearProps: "opacity,visibility",
+      onInterrupt: () => gsap.set(glyphs, { autoAlpha: 1, clearProps: "opacity,visibility" }),
+    });
   }
 
   function positionNavIndicator(animate) {
@@ -71,19 +117,21 @@
         panel.style.removeProperty("opacity");
         panel.style.removeProperty("visibility");
         panel.style.removeProperty("transform");
+        panel.style.removeProperty("clipPath");
       }
       return;
     }
     gsap.killTweensOf(panel);
-    gsap.fromTo(panel, { autoAlpha: 0, y: 10 }, {
+    gsap.fromTo(panel, { autoAlpha: 0, y: 8, clipPath: "inset(0 0 100% 0)" }, {
       autoAlpha: 1,
       y: 0,
-      duration: 0.24,
+      clipPath: "inset(0 0 0% 0)",
+      duration: 0.28,
       ease: "power2.out",
       overwrite: "auto",
-      clearProps: "opacity,visibility,transform",
+      clearProps: "opacity,visibility,transform,clipPath",
       onInterrupt: () => {
-        gsap.set(panel, { autoAlpha: 1, y: 0, clearProps: "opacity,visibility,transform" });
+        gsap.set(panel, { autoAlpha: 1, y: 0, clearProps: "opacity,visibility,transform,clipPath" });
       },
     });
   }
@@ -281,6 +329,7 @@
           p.style.removeProperty("opacity");
           p.style.removeProperty("visibility");
           p.style.removeProperty("transform");
+          p.style.removeProperty("clipPath");
         }
       }
       p.classList.toggle("active", active);
@@ -509,7 +558,7 @@
           line.setAttribute("y1", a.y);
           line.setAttribute("x2", b.x);
           line.setAttribute("y2", b.y);
-          line.setAttribute("stroke", e.resolved ? "#5b8cff" : "#f0a202");
+          line.setAttribute("stroke", e.resolved ? "#c8f56a" : "#ffc857");
           line.setAttribute("stroke-width", "1.5");
           svg.appendChild(line);
         }
@@ -519,12 +568,12 @@
           c.setAttribute("cx", p.x);
           c.setAttribute("cy", p.y);
           c.setAttribute("r", "6");
-          c.setAttribute("fill", "#7ce3b0");
+          c.setAttribute("fill", "#c8f56a");
           svg.appendChild(c);
           const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
           t.setAttribute("x", p.x + 9);
           t.setAttribute("y", p.y + 4);
-          t.setAttribute("fill", "#e8edf6");
+          t.setAttribute("fill", "#eef4e9");
           t.setAttribute("font-size", "11");
           t.textContent = n.label;
           svg.appendChild(t);
@@ -1017,6 +1066,8 @@
     if (navList) new ResizeObserver(scheduleNavPosition).observe(navList);
   }
 
+  enhanceAsciiArt();
+  animateAsciiArt();
   positionNavIndicator(false);
   loadOverview();
 })();

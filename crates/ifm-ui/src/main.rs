@@ -393,6 +393,18 @@ mod tests {
     }
 
     #[test]
+    fn test_ui_ascii_motion_and_art_hooks() {
+        assert!(APP_JS.contains("function enhanceAsciiArt()"));
+        assert!(APP_JS.contains("function animateAsciiArt()"));
+        assert!(APP_JS.contains("ascii-ink-"));
+        assert!(APP_JS.contains("function motionOk()"));
+        assert!(APP_JS.contains("prefers-reduced-motion"));
+        assert!(APP_JS.contains("clipPath"));
+        assert!(APP_JS.contains("#c8f56a"));
+        assert!(APP_JS.contains("animateAsciiArt();"));
+    }
+
+    #[test]
     fn test_ui_motion_guards_and_reduced_motion() {
         assert!(APP_JS.contains("window.gsap"));
         assert!(APP_JS.contains("prefers-reduced-motion"));
