@@ -124,6 +124,14 @@ async fn cmd_tx_status(state: State<'_, AppState>, tx_id: String) -> Result<Valu
 }
 
 #[tauri::command]
+async fn cmd_tx_progress(state: State<'_, AppState>, tx_id: String) -> Result<Value, String> {
+    run_engine(state.db_path.clone(), move |conn| {
+        ifm_engine::progress::tx_progress(conn, &tx_id)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn cmd_init_config(
     state: State<'_, AppState>,
     roots: Vec<String>,
@@ -257,6 +265,7 @@ fn main() {
             cmd_review_resolve,
             cmd_history,
             cmd_tx_status,
+            cmd_tx_progress,
             cmd_init_config,
             cmd_run_analysis,
             cmd_rebuild_plan,
@@ -489,5 +498,13 @@ mod tests {
         }
         assert!(APP_JS.contains("setBusy(\"Error\")"));
         assert!(APP_JS.contains("setBusy(\"Ready\")"));
+    }
+
+    #[test]
+    fn test_ui_tx_progress_command_is_registered() {
+        let prod = MAIN_RS.split("#[cfg(test)]").next().unwrap_or(MAIN_RS);
+        assert!(prod.contains("async fn cmd_tx_progress"));
+        assert!(prod.contains("ifm_engine::progress::tx_progress(conn, &tx_id)"));
+        assert!(prod.contains("cmd_tx_progress,"));
     }
 }

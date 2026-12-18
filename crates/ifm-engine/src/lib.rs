@@ -8,6 +8,7 @@ pub mod detect;
 pub mod doctor;
 pub mod execute;
 pub mod plan;
+pub mod progress;
 pub mod query;
 pub mod recover;
 pub mod scan;
