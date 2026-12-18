@@ -405,6 +405,35 @@ mod tests {
     }
 
     #[test]
+    fn test_ui_pixelized_scan_and_execution_hooks() {
+        for id in [
+            "scan-stage",
+            "scan-grid",
+            "scan-stage-label",
+            "scan-progress",
+            "exec-stage",
+            "exec-grid",
+            "exec-stage-label",
+            "exec-progress",
+        ] {
+            assert!(INDEX_HTML.contains(&format!("id=\"{id}\"")), "missing {id}");
+        }
+        assert!(INDEX_HTML.contains("data-pixel-kind=\"scan\""));
+        assert!(INDEX_HTML.contains("data-pixel-kind=\"exec\""));
+        assert!(INDEX_HTML.contains("class=\"pixel-grid\""));
+        assert!(INDEX_HTML.contains("class=\"pixel-beam\""));
+        assert!(STYLES_CSS.contains(".pixel-stage"));
+        assert!(STYLES_CSS.contains(".pixel-cell"));
+        assert!(STYLES_CSS.contains(".pixel-tick"));
+        assert!(STYLES_CSS.contains(".pixel-beam"));
+        assert!(APP_JS.contains("function initPixelStages()"));
+        assert!(APP_JS.contains("function startPixelStage("));
+        assert!(APP_JS.contains("function stopPixelStage("));
+        assert!(APP_JS.contains("pixel-cell"));
+        assert!(APP_JS.contains("pixel-tick"));
+    }
+
+    #[test]
     fn test_ui_motion_guards_and_reduced_motion() {
         assert!(APP_JS.contains("window.gsap"));
         assert!(APP_JS.contains("prefers-reduced-motion"));

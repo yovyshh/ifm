@@ -151,6 +151,172 @@
     });
   }
 
+  const pixelStages = new Map();
+  const pixelLabels = {
+    scan: {
+      idle: "Scanner idle",
+      active: "Scanning files...",
+      complete: "Scan complete",
+      error: "Scan failed",
+    },
+    exec: {
+      idle: "Execution idle",
+      active: "Executing journaled moves...",
+      complete: "Execution verified",
+      error: "Execution failed",
+    },
+  };
+
+  function buildPixelGrid(grid, cols, rows) {
+    const frag = document.createDocumentFragment();
+    const total = Math.max(0, cols * rows);
+    for (let i = 0; i < total; i++) {
+      const cell = document.createElement("span");
+      cell.className = "pixel-cell";
+      frag.appendChild(cell);
+    }
+    grid.textContent = "";
+    grid.appendChild(frag);
+    return Array.from(grid.children);
+  }
+
+  function buildPixelTicks(bar, count) {
+    const frag = document.createDocumentFragment();
+    const total = Math.max(0, count);
+    for (let i = 0; i < total; i++) {
+      const tick = document.createElement("span");
+      tick.className = "pixel-tick";
+      frag.appendChild(tick);
+    }
+    bar.textContent = "";
+    bar.appendChild(frag);
+    return Array.from(bar.children);
+  }
+
+  function initPixelStages() {
+    for (const kind of ["scan", "exec"]) {
+      const stage = $(`${kind}-stage`);
+      if (!stage) continue;
+      const grid = $(`${kind}-grid`);
+      const bar = $(`${kind}-progress`);
+      const label = $(`${kind}-stage-label`);
+      const viewport = stage.querySelector(".pixel-viewport");
+      const beam = stage.querySelector(".pixel-beam");
+      const cols = Number(grid && grid.dataset.cols) || 24;
+      const rows = Number(grid && grid.dataset.rows) || 6;
+      const cells = grid ? buildPixelGrid(grid, cols, rows) : [];
+      const ticks = bar ? buildPixelTicks(bar, cols * 2) : [];
+      pixelStages.set(kind, {
+        stage,
+        viewport,
+        beam,
+        label,
+        cols,
+        rows,
+        cells,
+        ticks,
+        timeline: null,
+        labels: pixelLabels[kind] || pixelLabels.scan,
+      });
+    }
+  }
+
+  function pixelStageElements(ctrl) {
+    return [...ctrl.cells, ...ctrl.ticks, ctrl.beam].filter(Boolean);
+  }
+
+  function clearPixelInline(elements) {
+    if (!elements.length) return;
+    if (hasGsap) {
+      gsap.set(elements, { clearProps: "opacity,visibility,transform" });
+    } else {
+      for (const el of elements) {
+        el.style.removeProperty("opacity");
+        el.style.removeProperty("visibility");
+        el.style.removeProperty("transform");
+      }
+    }
+  }
+
+  function killPixelStageMotion(ctrl) {
+    if (hasGsap) {
+      if (ctrl.timeline) {
+        ctrl.timeline.kill();
+        ctrl.timeline = null;
+      }
+      gsap.killTweensOf(pixelStageElements(ctrl));
+    }
+  }
+
+  function startPixelStage(kind) {
+    const ctrl = pixelStages.get(kind);
+    if (!ctrl) return;
+    killPixelStageMotion(ctrl);
+    clearPixelInline(pixelStageElements(ctrl));
+    ctrl.stage.classList.remove("is-complete", "is-error");
+    ctrl.stage.classList.add("is-active");
+    ctrl.stage.dataset.pixelState = "active";
+    if (ctrl.label) ctrl.label.textContent = ctrl.labels.active;
+    if (!motionOk()) return;
+    const tl = gsap.timeline({ repeat: -1 });
+    tl.fromTo(ctrl.cells, { opacity: 0.08 }, {
+      opacity: 0.6,
+      duration: 0.4,
+      ease: "steps(4)",
+      stagger: {
+        each: 0.01,
+        grid: [ctrl.rows, ctrl.cols],
+        from: kind === "exec" ? "center" : "start",
+      },
+      yoyo: true,
+      repeat: 1,
+    }, 0);
+    tl.fromTo(ctrl.beam, { x: 0 }, {
+      x: () => (ctrl.viewport ? ctrl.viewport.clientWidth : 0),
+      duration: 1.4,
+      ease: "steps(12)",
+    }, 0);
+    tl.fromTo(ctrl.ticks, { opacity: 0.12 }, {
+      opacity: 0.8,
+      duration: 0.16,
+      ease: "steps(1)",
+      stagger: 0.018,
+      yoyo: true,
+      repeat: 1,
+    }, 0);
+    ctrl.timeline = tl;
+  }
+
+  function stopPixelStage(kind, outcome) {
+    const ctrl = pixelStages.get(kind);
+    if (!ctrl) return;
+    killPixelStageMotion(ctrl);
+    clearPixelInline(pixelStageElements(ctrl));
+    const isError = outcome === "error";
+    ctrl.stage.classList.remove("is-active");
+    ctrl.stage.classList.toggle("is-complete", !isError);
+    ctrl.stage.classList.toggle("is-error", isError);
+    ctrl.stage.dataset.pixelState = isError ? "error" : "complete";
+    if (ctrl.label) {
+      ctrl.label.textContent = isError ? ctrl.labels.error : ctrl.labels.complete;
+    }
+    if (!motionOk()) return;
+    gsap.fromTo(ctrl.cells, { opacity: 0.16 }, {
+      opacity: 0.55,
+      duration: 0.3,
+      ease: "steps(3)",
+      stagger: { each: 0.004, grid: [ctrl.rows, ctrl.cols] },
+      clearProps: "opacity",
+    });
+    gsap.fromTo(ctrl.ticks, { opacity: 0.14 }, {
+      opacity: 0.55,
+      duration: 0.2,
+      ease: "steps(2)",
+      stagger: 0.004,
+      clearProps: "opacity",
+    });
+  }
+
   function setStatNumber(el, value) {
     if (!el) return;
     const target = Number(value) || 0;
@@ -884,6 +1050,8 @@
   $("btn-run-analysis").addEventListener("click", async () => {
     const btn = $("btn-run-analysis");
     btn.disabled = true;
+    startPixelStage("scan");
+    let scanOutcome = "complete";
     try {
       setBusy("Running analysis...");
       const useAi = $("chk-use-ai").checked;
@@ -892,8 +1060,10 @@
       showToast(`Analysis complete. Plan ${res.plan.plan_id} ready.`);
       await loadOverview();
     } catch (e) {
+      scanOutcome = "error";
       showToast(String(e), true);
     } finally {
+      stopPixelStage("scan", scanOutcome);
       btn.disabled = false;
       setBusy("Ready");
     }
@@ -996,6 +1166,8 @@
     if (!confirm(`Execute approved plan ${state.currentPlan.id}? Files will be moved using the write-ahead journal.`)) return;
     const btn = $("btn-execute-apply");
     btn.disabled = true;
+    startPixelStage("exec");
+    let execOutcome = "complete";
     try {
       setBusy("Executing journaled moves...");
       const res = await invoke("cmd_apply_plan", {
@@ -1007,8 +1179,10 @@
       await loadPlans();
       await loadOverview();
     } catch (e) {
+      execOutcome = "error";
       showToast(String(e), true);
     } finally {
+      stopPixelStage("exec", execOutcome);
       if (state.currentPlan && state.currentPlan.status === "APPROVED" && !state.recoveryActive) {
         btn.disabled = false;
       }
@@ -1066,6 +1240,7 @@
     if (navList) new ResizeObserver(scheduleNavPosition).observe(navList);
   }
 
+  initPixelStages();
   enhanceAsciiArt();
   animateAsciiArt();
   positionNavIndicator(false);

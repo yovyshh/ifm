@@ -111,6 +111,18 @@
           </div>
         </header>
 
+        <div id="scan-stage" class="panel pixel-stage" data-pixel-kind="scan" data-pixel-state="idle">
+          <div class="pixel-stage-head">
+            <h2>Scan Matrix</h2>
+            <span id="scan-stage-label" class="pixel-label" role="status" aria-live="polite">Scanner idle</span>
+          </div>
+          <div class="pixel-viewport" aria-hidden="true">
+            <div id="scan-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
+            <span class="pixel-beam"></span>
+          </div>
+          <div id="scan-progress" class="pixel-bar" aria-hidden="true"></div>
+        </div>
+
         <div class="cards-grid">
           <div class="card">
             <div class="card-label">Inventoried Files</div>
@@ -260,6 +272,18 @@
         </header>
 
         <div id="plan-summary-bar" class="panel summary-bar">No plan selected.</div>
+
+        <div id="exec-stage" class="panel pixel-stage" data-pixel-kind="exec" data-pixel-state="idle">
+          <div class="pixel-stage-head">
+            <h2>Execution Matrix</h2>
+            <span id="exec-stage-label" class="pixel-label" role="status" aria-live="polite">Execution idle</span>
+          </div>
+          <div class="pixel-viewport" aria-hidden="true">
+            <div id="exec-grid" class="pixel-grid" data-cols="24" data-rows="6"></div>
+            <span class="pixel-beam"></span>
+          </div>
+          <div id="exec-progress" class="pixel-bar" aria-hidden="true"></div>
+        </div>
 
         <div class="panel">
           <h2>Plan Items</h2>
