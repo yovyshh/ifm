@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ifm — Intelligent File Manager</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="recovery-banner" class="recovery-banner hidden" role="alert">
+    <div>
+      <strong>Recovery Required:</strong>
+      <span id="recovery-banner-text">One or more transactions need verification or rollback.</span>
+    </div>
+    <button id="btn-go-recovery" class="btn btn-danger">Open Execution History</button>
+  </div>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <div class="brand-logo">ifm</div>
+        <div class="brand-sub">Safe File Organizer</div>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-btn active" data-section="overview">1. Overview</button>
+        <button class="nav-btn" data-section="inventory">2. File Inventory</button>
+        <button class="nav-btn" data-section="projects">3. Project Detection</button>
+        <button class="nav-btn" data-section="graph">4. Dependency Graph</button>
+        <button class="nav-btn" data-section="plan">5. Organization Plan</button>
+        <button class="nav-btn" data-section="history">6. Execution History</button>
+        <button class="nav-btn" data-section="settings">7. Settings</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="badge badge-safe">Local-Only • Dry-Run Default</div>
+        <div id="sidebar-status" class="muted-small">Ready</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div id="toast" class="toast hidden" role="status"></div>
+
+      <!-- 1. Overview -->
+      <section id="section-overview" class="section-panel active">
+        <header class="section-header">
+          <div>
+            <h1>Overview</h1>
+            <p class="muted">Read-only analysis summary, disk headroom, and pipeline controls.</p>
+          </div>
+          <div class="actions">
+            <label class="checkbox-inline" title="Opt-in localhost Ollama Tier 3 for ambiguous files">
+              <input type="checkbox" id="chk-use-ai" />
+              Use Local AI (Ollama)
+            </label>
+            <button id="btn-run-analysis" class="btn btn-primary">Run Analysis &amp; Build Plan</button>
+            <button id="btn-refresh-all" class="btn">Refresh</button>
+          </div>
+        </header>
+
+        <div class="cards-grid">
+          <div class="card">
+            <div class="card-label">Inventoried Files</div>
+            <div id="stat-files" class="card-value">0</div>
+            <div id="stat-bytes" class="muted-small">0 B</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Protected Projects</div>
+            <div id="stat-projects" class="card-value">0</div>
+            <div id="stat-edges" class="muted-small">0 dependency edges</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Needs Manual Review</div>
+            <div id="stat-review" class="card-value">0</div>
+            <div class="muted-small">Held safely until resolved</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Latest Plan</div>
+            <div id="stat-plan-status" class="card-value">None</div>
+            <div id="stat-plan-id" class="muted-small mono">—</div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="panel">
+            <h2>Status Breakdown</h2>
+            <div id="overview-status-breakdown" class="kv-list"></div>
+          </div>
+          <div class="panel">
+            <h2>Drives &amp; Local Environment</h2>
+            <div id="overview-env" class="kv-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. File Inventory -->
+      <section id="section-inventory" class="section-panel">
+        <header class="section-header">
+          <div>
+            <h1>File Inventory</h1>
+            <p class="muted">SQL-backed paginated view of inventoried files (read-only).</p>
+          </div>
+          <div class="actions">
+            <input id="inv-search" type="search" placeholder="Filter by path..." aria-label="Filter files by path" />
+            <select id="inv-status" aria-label="Filter by status">
+              <option value="ALL">All Statuses</option>
+              <option value="INDEPENDENT">INDEPENDENT</option>
+              <option value="PROJECT_MEMBER">PROJECT_MEMBER</option>
+              <option value="DEPENDENCY_TARGET">DEPENDENCY_TARGET</option>
+              <option value="PROTECTED">PROTECTED</option>
+              <option value="REVIEW">REVIEW</option>
+              <option value="DUPLICATE">DUPLICATE</option>
+            </select>
+            <button id="btn-inv-search" class="btn">Filter</button>
+          </div>
+        </header>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Category</th>
+                <th>Rule</th>
+                <th>Size</th>
+                <th>Path</th>
+              </tr>
+            </thead>
+            <tbody id="inv-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="inv-prev" class="btn">Previous</button>
+          <span id="inv-page-info" class="muted-small">0–0 of 0</span>
+          <button id="inv-next" class="btn">Next</button>
+        </div>
+      </section>
+
+      <!-- 3. Project Detection -->
+      <section id="section-projects" class="section-panel">
+        <header class="section-header">
+          <div>
+            <h1>Project Detection</h1>
+            <p class="muted">Detected code, creative, AI/ML, and installed game/app boundaries. All project members are protected by default.</p>
+          </div>
+        </header>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kind</th>
+                <th>Marker</th>
+                <th>Members</th>
+                <th>Confidence</th>
+                <th>Blind Spots</th>
+                <th>Root Path</th>
+              </tr>
+            </thead>
+            <tbody id="projects-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. Dependency Graph -->
+      <section id="section-graph" class="section-panel">
+        <header class="section-header">
+          <div>
+            <h1>Dependency Graph</h1>
+            <p class="muted">Static dependency edges (capped at 2,000 nodes with table fallback).</p>
+          </div>
+          <div id="graph-meta" class="muted-small"></div>
+        </header>
+        <div id="graph-canvas-wrap" class="graph-wrap">
+          <svg id="graph-svg" width="100%" height="360" role="img" aria-label="Dependency graph"></svg>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Target</th>
+                <th>Kind</th>
+                <th>Adapter</th>
+                <th>Resolved</th>
+              </tr>
+            </thead>
+            <tbody id="graph-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. Organization Plan -->
+      <section id="section-plan" class="section-panel">
+        <header class="section-header">
+          <div>
+            <h1>Organization Plan</h1>
+            <p class="muted">Inspect deterministic source → destination moves, resolve manual review items, and approve with hash binding.</p>
+          </div>
+          <div class="actions">
+            <select id="plan-select" aria-label="Select plan"></select>
+            <button id="btn-rebuild-plan" class="btn">Rebuild Plan</button>
+            <button id="btn-open-approve" class="btn btn-primary">Approve Plan</button>
+            <button id="btn-preview-apply" class="btn">Dry-Run Preview</button>
+            <button id="btn-execute-apply" class="btn btn-danger">Execute Moves</button>
+          </div>
+        </header>
+
+        <div id="plan-summary-bar" class="panel summary-bar">No plan selected.</div>
+
+        <div class="panel">
+          <h2>Plan Items</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Risk</th>
+                  <th>Category</th>
+                  <th>Rule</th>
+                  <th>Source</th>
+                  <th>Destination</th>
+                </tr>
+              </thead>
+              <tbody id="plan-items-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Needs Manual Review Queue</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>File ID</th>
+                  <th>Reason</th>
+                  <th>Path</th>
+                  <th>Assign Category</th>
+                </tr>
+              </thead>
+              <tbody id="review-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Execution History -->
+      <section id="section-history" class="section-panel">
+        <header class="section-header">
+          <div>
+            <h1>Execution History</h1>
+            <p class="muted">Write-ahead transaction journal, verification, and rollback controls.</p>
+          </div>
+          <button id="btn-refresh-history" class="btn">Refresh</button>
+        </header>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Transaction</th>
+                <th>Plan</th>
+                <th>State</th>
+                <th>Started</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="tx-detail-panel" class="panel hidden">
+          <h2>Transaction Operations (<span id="tx-detail-id" class="mono"></span>)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Seq</th>
+                  <th>Type</th>
+                  <th>State</th>
+                  <th>Source</th>
+                  <th>Destination</th>
+                </tr>
+              </thead>
+              <tbody id="tx-ops-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Settings -->
+      <section id="section-settings" class="section-panel">
+        <header class="section-header">
+          <div>
+            <h1>Settings</h1>
+            <p class="muted">Configure scan roots, destination root, and test optional localhost Ollama models.</p>
+          </div>
+        </header>
+
+        <div class="split-grid">
+          <div class="panel">
+            <h2>Catalog Folders</h2>
+            <label class="field">
+              <span>Scan Roots (one absolute Windows path per line)</span>
+              <textarea id="set-roots" rows="4" placeholder="C:\Users\You\Downloads"></textarea>
+            </label>
+            <label class="field">
+              <span>Target Root (must not be inside a scan root)</span>
+              <input id="set-target" type="text" placeholder="D:\Organized" />
+            </label>
+            <div class="actions">
+              <button id="btn-save-settings" class="btn btn-primary">Validate &amp; Save</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Optional Local AI (Ollama)</h2>
+            <p class="muted-small">Disabled by default. Connects strictly to <code>http://127.0.0.1:11434</code>. Cannot override protected or blocked files.</p>
+            <label class="field">
+              <span>Model</span>
+              <select id="set-ai-model"></select>
+            </label>
+            <div class="actions">
+              <button id="btn-test-ai" class="btn">Test Local Model</button>
+              <button id="btn-run-doctor" class="btn">Run Diagnostics</button>
+            </div>
+            <pre id="settings-output" class="code-box">Run diagnostics or test a local model to see output.</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Explicit Approval Confirmation Dialog -->
+  <dialog id="approval-dialog" class="modal">
+    <div class="modal-card">
+      <h2>Approve Organization Plan</h2>
+      <p class="warning-callout">This will move files. Review the plan.</p>
+      <div class="kv-list">
+        <div><span>Plan ID</span><code id="approval-plan-id"></code></div>
+        <div><span>Plan Hash (SHA-256)</span><code id="approval-plan-hash" class="wrap-mono"></code></div>
+        <div><span>Move Items</span><strong id="approval-move-count">0</strong></div>
+        <div><span>Risk Summary</span><span id="approval-risk-summary"></span></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-cancel-approve" class="btn">Cancel</button>
+        <button id="btn-confirm-approve" class="btn btn-primary">Confirm Approval</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

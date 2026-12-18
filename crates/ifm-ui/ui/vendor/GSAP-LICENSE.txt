@@ -1,0 +1,11 @@
+GSAP 3.15.1 — GreenSock Animation Platform core
+Source: https://www.npmjs.com/package/gsap/v/3.15.1 (dist/gsap.min.js)
+Vendored file SHA-256: 3D1BEA374AB1B703CC5C4105358EEC63C4465EFDC573931DC116E34A0A190C1B
+
+License (from the official package banner and package.json):
+Copyright 2026, GreenSock. All rights reserved.
+Subject to the terms at https://gsap.com/standard-license.
+
+The official gsap@3.15.1 npm tarball ships no standalone LICENSE file; this
+file records the license banner embedded in dist/gsap.min.js and the package's
+"license" field: Standard 'no charge' license (https://gsap.com/standard-license).
